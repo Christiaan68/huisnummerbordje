@@ -2,6 +2,8 @@
 
 import { useConfigurator } from "@/lib/configuration/ConfiguratorContext";
 import { usePricingData } from "@/lib/configuration/PricingDataContext";
+import { buildPriceLines, productPriceCents, type PriceLine } from "@/lib/configuration/priceLines";
+import { useShopTexts } from "@/lib/configuration/ShopTextsContext";
 import {
   productShapes,
   productColors,
@@ -10,12 +12,39 @@ import {
 import { getEarsColorOptions, isEarsShape } from "@/lib/configuration/shape-helpers";
 import { calculatePrice, formatPriceCents } from "@/lib/configuration/pricing";
 import { buildOrderLabel } from "@/lib/configuration/orderLabel";
+import { colorWithRal } from "@/lib/configuration/colorWithRal";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between border-b border-border py-3 text-sm">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right font-medium text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+// Prijsopbouw per stuk, incl. btw (25-11-2026) — zelfde regels als onder de
+// preview (lib/configuration/priceLines.ts).
+function PriceLineRows({ lines, total }: { lines: PriceLine[]; total: number }) {
+  return (
+    <>
+      {lines.map((line) => (
+        <Row key={line.label} label={line.label} value={formatPriceCents(line.cents)} />
+      ))}
+      <Row label="Totaal productprijs (per stuk)" value={formatPriceCents(total)} />
+    </>
+  );
+}
+
+// Verwachte levertijd (26-11-2026, op verzoek van Christiaan): dezelfde zin
+// als in de bevestigingsmail aan de klant, onder het overzicht.
+function DeliveryNote() {
+  const { expectedDeliveryText } = useShopTexts();
+  if (!expectedDeliveryText) return null;
+  return (
+    <div className="mt-4 rounded-sm border border-border/60 bg-card px-4 py-3 text-sm">
+      <p className="font-medium text-foreground">Verwachte levertijd</p>
+      <p className="mt-1 text-muted-foreground">{expectedDeliveryText}</p>
     </div>
   );
 }
@@ -41,25 +70,15 @@ export function ConfigurationSummary() {
     const plateColor = earsColors.find((c) => c.id === selection.plateColorId);
 
     return (
+      <>
       <dl>
         <Row label="Vorm" value={shape?.name ?? "—"} />
         <Row label="Maat" value={size?.name ?? "—"} />
-        <Row label="Ondergrond kleur" value={plateColor?.name ?? "—"} />
-        <Row label="Opdruk kleur" value={earColor?.name ?? "—"} />
+        <Row label="Ondergrond kleur" value={colorWithRal(plateColor)} />
+        <Row label="Opdruk kleur" value={colorWithRal(earColor)} />
         <Row label="Huisnummer" value={selection.customText || "—"} />
         {orderLabel && <Row label="Volgorde" value={orderLabel} />}
-        {price && price.colorSurchargeCents > 0 && (
-          <Row
-            label="Meerprijs kleur"
-            value={formatPriceCents(price.colorSurchargeCents)}
-          />
-        )}
-        {price && price.extraCharsCents > 0 && (
-          <Row
-            label={`Meerprijs extra tekens (${price.extraCharsCount}×)`}
-            value={formatPriceCents(price.extraCharsCents)}
-          />
-        )}
+        {price && <PriceLineRows lines={buildPriceLines(price, true)} total={productPriceCents(price)} />}
         {price && (
           <Row
             label={price.shippingCarrierName ? `Verzending (${price.shippingCarrierName})` : "Verzending"}
@@ -67,10 +86,12 @@ export function ConfigurationSummary() {
           />
         )}
         <Row
-          label="Totaalprijs"
+          label="Totaalprijs (incl. btw)"
           value={price ? formatPriceCents(price.totalCents) : "Prijs op aanvraag"}
         />
       </dl>
+      <DeliveryNote />
+      </>
     );
   }
 
@@ -87,6 +108,7 @@ export function ConfigurationSummary() {
   const hasLine2 = (shape?.extraLines ?? 0) >= 2;
 
   return (
+    <>
     <dl>
       <Row label="Vorm" value={shape?.name ?? "—"} />
       <Row
@@ -99,8 +121,8 @@ export function ConfigurationSummary() {
               : "—"
         }
       />
-      <Row label="Ondergrond kleur" value={color?.name ?? "—"} />
-      <Row label="Opdruk kleur" value={printColor?.name ?? "—"} />
+      <Row label="Ondergrond kleur" value={colorWithRal(color)} />
+      <Row label="Opdruk kleur" value={colorWithRal(printColor)} />
       <Row label="Maat" value={size?.name ?? "—"} />
       <Row label="Huisnummer" value={selection.customText || "—"} />
       <Row label="Lettertype huisnummer" value={numberFont?.name ?? "—"} />
@@ -120,25 +142,10 @@ export function ConfigurationSummary() {
       <Row
         label="Kader"
         value={
-          selection.hasFrame
-            ? `Ja – ${
-                price ? formatPriceCents(price.frameSurchargeCents) : "prijs op aanvraag"
-              }`
-            : "Nee"
+          selection.hasFrame ? (price ? "Ja" : "Ja – prijs op aanvraag") : "Nee"
         }
       />
-      {price && price.colorSurchargeCents > 0 && (
-        <Row
-          label="Meerprijs kleur"
-          value={formatPriceCents(price.colorSurchargeCents)}
-        />
-      )}
-      {price && price.extraCharsCents > 0 && (
-        <Row
-          label={`Meerprijs extra tekens (${price.extraCharsCount}×)`}
-          value={formatPriceCents(price.extraCharsCents)}
-        />
-      )}
+      {price && <PriceLineRows lines={buildPriceLines(price, false)} total={productPriceCents(price)} />}
       {price && (
         <Row
           label={price.shippingCarrierName ? `Verzending (${price.shippingCarrierName})` : "Verzending"}
@@ -146,9 +153,11 @@ export function ConfigurationSummary() {
         />
       )}
       <Row
-        label="Totaalprijs"
+        label="Totaalprijs (incl. btw)"
         value={price ? formatPriceCents(price.totalCents) : "Prijs op aanvraag"}
       />
     </dl>
+    <DeliveryNote />
+    </>
   );
 }

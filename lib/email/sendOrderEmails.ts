@@ -1,3 +1,4 @@
+import { colorLabel } from "@/lib/email/colorLabels";
 import { createResendClient } from "@/lib/email/resend";
 import { getSenderFrom, getCustomerReplyTo } from "@/lib/email/senders";
 import { resolveNotificationFromAddress } from "@/lib/email/isValidEmailFormat";
@@ -67,6 +68,13 @@ export interface SendOrderEmailsInput {
   // toelichting bij colorName hierboven.
   earColorName?: string;
   plateColorName?: string;
+  // Kleur-id's (toegevoegd 26-11-2026) — voor de kleurnaam in de taal van
+  // de mail plus de RAL-code, zie lib/email/colorLabels.ts. Ontbreekt een id,
+  // dan wordt de naam hierboven gebruikt.
+  colorId?: string | null;
+  printColorId?: string | null;
+  earColorId?: string | null;
+  plateColorId?: string | null;
   colorHex: string;
   // printColorHex: het beeld-tegenhanger van printColorName hierboven —
   // nodig om de tekstkleur (huisnummer + tekstregels) in de
@@ -111,6 +119,11 @@ export interface SendOrderEmailsInput {
   priceExtraCharsCents: number;
   priceExtraCharsCount: number;
   priceFrameSurchargeCents: number;
+  // Prijsopbouw per stuk, incl. btw (toegevoegd 25-11-2026), opgebouwd uit
+  // de bij de bestelling OPGESLAGEN bedragen (zie sendPaidOrderEmails.ts).
+  // Leeg/ontbrekend bij bestellingen van vóór 25-11-2026 → de mail toont
+  // dan de bestaande opbouw.
+  priceLines?: { label: string; cents: number }[];
   // Leveringskosten (toegevoegd 17-9-2026) — vervoerder + verzendstaffel +
   // prijs, komt rechtstreeks uit de opgeslagen bestelling (zie
   // lib/mysql/client.ts, OrderRow) door via app/api/mollie-webhook/route.ts.
@@ -148,7 +161,11 @@ export interface SendOrderEmailsResult {
 }
 
 export async function sendOrderEmails(
-  input: SendOrderEmailsInput
+  input: SendOrderEmailsInput,
+  // customerOnly (26-11-2026): alleen de bevestiging aan de klant opnieuw
+  // versturen (na het corrigeren van een verkeerd e-mailadres) — de interne
+  // melding is dan al eerder verstuurd en hoeft niet nog eens.
+  options: { customerOnly?: boolean } = {}
 ): Promise<SendOrderEmailsResult> {
   const priceFields = {
     priceTotalCents: input.priceTotalCents,
@@ -238,16 +255,16 @@ export async function sendOrderEmails(
     : undefined;
 
   let internalEmailSent = false;
-  try {
+  if (!options.customerOnly) try {
     const html = renderConfigurationEmail({
       orderNumber: `#${input.orderId}`,
       shapeName: input.shape.name,
       shapeId: input.shape.id,
       finish: input.finish,
-      colorName: input.colorName,
-      printColorName: input.printColorName,
-      earColorName: input.earColorName,
-      plateColorName: input.plateColorName,
+      colorName: colorLabel(input.colorId, input.emailLanguage, input.colorName),
+      printColorName: colorLabel(input.printColorId, input.emailLanguage, input.printColorName),
+      earColorName: colorLabel(input.earColorId, input.emailLanguage, input.earColorName),
+      plateColorName: colorLabel(input.plateColorId, input.emailLanguage, input.plateColorName),
       sizeName: input.sizeName,
       customText: input.customText,
       extraLine1: input.extraLine1 ?? undefined,
@@ -321,10 +338,10 @@ export async function sendOrderEmails(
       contactName: input.contact.name,
       shapeName: input.shape.name,
       finish: input.finish,
-      colorName: input.colorName,
-      printColorName: input.printColorName,
-      earColorName: input.earColorName,
-      plateColorName: input.plateColorName,
+      colorName: colorLabel(input.colorId, "nl", input.colorName),
+      printColorName: colorLabel(input.printColorId, "nl", input.printColorName),
+      earColorName: colorLabel(input.earColorId, "nl", input.earColorName),
+      plateColorName: colorLabel(input.plateColorId, "nl", input.plateColorName),
       sizeName: input.sizeName,
       customText: input.customText,
       extraLine1: input.extraLine1 ?? undefined,
@@ -339,6 +356,7 @@ export async function sendOrderEmails(
       paymentMethodName: input.paymentMethodName,
       paidAt: input.paidAtFormatted,
       ...priceFields,
+      priceLines: input.priceLines,
       ...shippingNameFields,
       shippingCostCents: input.shippingCostCents ?? undefined,
       expectedDeliveryText: await getExpectedDeliveryText(),

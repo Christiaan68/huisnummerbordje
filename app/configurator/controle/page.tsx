@@ -13,7 +13,8 @@ import { getVisibleSteps } from "@/lib/configuration/steps";
 import { productShapes } from "@/config/product-options";
 import { isEarsShape } from "@/lib/configuration/shape-helpers";
 import { usePricingData } from "@/lib/configuration/PricingDataContext";
-import { calculatePrice } from "@/lib/configuration/pricing";
+import { useShopTexts } from "@/lib/configuration/ShopTextsContext";
+import { calculatePrice, totalCentsForQuantity } from "@/lib/configuration/pricing";
 import type { CreateConfigurationInput } from "@/types/configuration";
 import type { ContactDetails } from "@/lib/validation/contact.schema";
 
@@ -23,6 +24,13 @@ export default function ControlePage() {
   const router = useRouter();
   const { selection } = useConfigurator();
   const pricingData = usePricingData();
+  // Winkelstatus uit de beheertool (30-11-2026): melding en eventuele
+  // bestelpauze (bv. vakantie). Bij "pauze" kan er niet besteld worden; de
+  // server controleert dat ook zelf (app/api/create-payment/route.ts).
+  const { shopStatus } = useShopTexts();
+  const orderingPaused = shopStatus.mode === "pauze";
+  const pausedMessage =
+    "Bestellen is op dit moment niet mogelijk. Je kunt je ontwerp wel samenstellen en ons een vraag stellen.";
 
   // De stap vóór "Controle" — voor de 4 oorspronkelijke vormen is dat
   // "Opties", maar sinds 9-9-2026 (7 vormen) slaan de "oren"-vormen die stap
@@ -101,6 +109,13 @@ export default function ControlePage() {
       setMessage("Niet alle keuzes zijn compleet. Ga terug en vul ze aan.");
       return;
     }
+    // Winkelstatus "pauze" (30-11-2026): niet door naar de gegevens- en
+    // betaalstap.
+    if (orderingPaused) {
+      setStatus("notice");
+      setMessage(pausedMessage);
+      return;
+    }
     // Besluit A3 (testrapport 22-11-2026): zonder bekende prijs ("Prijs op
     // aanvraag") kan er niet afgerekend worden — dan niet door naar de
     // gegevens/betaalstap, maar meteen het vraagformulier openen.
@@ -144,6 +159,12 @@ export default function ControlePage() {
       return;
     }
 
+    if (orderingPaused) {
+      setStatus("notice");
+      setMessage(pausedMessage);
+      return;
+    }
+
     setStatus("submitting");
     setMessage(null);
 
@@ -177,6 +198,15 @@ export default function ControlePage() {
       ...contact,
     };
 
+    // B7 (25-11-2026): het bedrag dat de klant op dit moment ziet, gaat mee.
+    // De server rekent zelf opnieuw en weigert bij een verschil (bv. omdat
+    // er net een nieuwe prijslijst is gepubliceerd), zodat er nooit
+    // ongemerkt een ander bedrag naar Mollie gaat.
+    const shownPrice = calculatePrice(selection, pricingData);
+    const expectedTotalCents = shownPrice
+      ? totalCentsForQuantity(shownPrice, Number(contact.quantity))
+      : null;
+
     try {
       // Sinds 29-8-2026 (Mollie): dit start alleen nog de betaling — de
       // bevestigingsmails gaan pas uit ná een gelukte betaling, zie
@@ -184,7 +214,7 @@ export default function ControlePage() {
       const response = await fetch("/api/create-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, expectedTotalCents }),
       });
 
       const data = await response.json().catch(() => null);
@@ -220,6 +250,17 @@ export default function ControlePage() {
         eyebrow="Configurator — stap 7 van 7"
         title={stage === "summary" ? "Controle" : "Jouw gegevens"}
       />
+
+      {/* Winkelstatus-melding uit de beheertool (30-11-2026), bv. vakantie. */}
+      {shopStatus.mode !== "open" && shopStatus.message && (
+        <div
+          role="status"
+          className="mt-6 rounded-sm border border-primary/60 bg-card/80 px-4 py-3 text-sm text-foreground"
+        >
+          <p>{shopStatus.message}</p>
+          {orderingPaused && <p className="mt-1 font-medium">{pausedMessage}</p>}
+        </div>
+      )}
 
       {stage === "summary" && (
         <>

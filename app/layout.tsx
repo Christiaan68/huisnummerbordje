@@ -16,6 +16,8 @@ import { ConsentProvider } from "@/components/consent/ConsentProvider";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
 import { ConsentPreferencesModal } from "@/components/consent/ConsentPreferencesModal";
 import { CONSENT_COOKIE_NAME, parseConsentCookie } from "@/lib/consent/consent";
+import { ShopStatusBanner } from "@/components/layout/ShopStatusBanner";
+import { getShopStatus } from "@/lib/shop-status";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -123,7 +125,7 @@ export const metadata: Metadata = {
     "Ontwerp jouw eigen gepersonaliseerde geëmailleerde Huisnummerbord. Duurzaam, opvallend en authentiek — gemaakt om jarenlang mee te gaan.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -134,6 +136,9 @@ export default function RootLayout({
   const consentCookieRaw = cookies().get(CONSENT_COOKIE_NAME)?.value ?? null;
   const initialAnalyticsGranted =
     parseConsentCookie(consentCookieRaw)?.analytics === true;
+  // Winkelstatus uit de beheertool (30-11-2026): melding/bestelpauze,
+  // bijvoorbeeld tijdens een vakantie. Valt bij een storing terug op "open".
+  const shopStatus = await getShopStatus();
 
   return (
     <html
@@ -172,7 +177,10 @@ export default function RootLayout({
         </Script>
 
         <ConsentProvider initialConsentRaw={consentCookieRaw}>
-          {children}
+          <ShopStatusBanner status={shopStatus} />
+          {/* "relative": het menu (Header, absoluut gepositioneerd) komt zo
+              onder de winkelstatus-balk in plaats van eroverheen. */}
+          <div className="relative">{children}</div>
           <ConsentBanner />
           <ConsentPreferencesModal />
         </ConsentProvider>
