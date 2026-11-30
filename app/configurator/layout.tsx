@@ -4,6 +4,7 @@ import { PricingDataProvider } from "@/lib/configuration/PricingDataContext";
 import { TopBarActionProvider } from "@/lib/configuration/TopBarActionContext";
 import { ShopTextsProvider } from "@/lib/configuration/ShopTextsContext";
 import { getExpectedDeliveryText } from "@/lib/shop-texts";
+import { getShopStatus } from "@/lib/shop-status";
 import { getLivePricingData } from "@/lib/configuration/livePricing";
 import { ProgressIndicator } from "@/components/configurator/ProgressIndicator";
 import { ProductPreview } from "@/components/configurator/ProductPreview";
@@ -23,11 +24,14 @@ export default async function ConfiguratorLayout({
   // in de bevestigingsmail. getExpectedDeliveryText valt zelf terug op de
   // standaardtekst als de database niet bereikbaar is.
   const expectedDeliveryText = await getExpectedDeliveryText();
+  // Winkelstatus (30-11-2026): melding en eventuele bestelpauze voor de
+  // controlestap. Valt bij een storing terug op "open".
+  const shopStatus = await getShopStatus();
 
   return (
     <ConfiguratorProvider>
       <PricingDataProvider data={pricingData}>
-        <ShopTextsProvider expectedDeliveryText={expectedDeliveryText}>
+        <ShopTextsProvider expectedDeliveryText={expectedDeliveryText} shopStatus={shopStatus}>
         <FontPreviewProvider>
         <TopBarActionProvider>
           <div className="relative min-h-screen">

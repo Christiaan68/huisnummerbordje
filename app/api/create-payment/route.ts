@@ -8,6 +8,7 @@ import {
 } from "@/lib/configuration/pricing";
 import { getLivePricingData, type PricingData } from "@/lib/configuration/livePricing";
 import { saveOrderToDatabase } from "@/lib/mysql/client";
+import { getShopStatus, orderingPausedMessage } from "@/lib/shop-status";
 import { buildOrderLabel } from "@/lib/configuration/orderLabel";
 import { createMolliePaymentForOrder } from "@/lib/mollie/client";
 import { isEarsShape, getEarsColorOptions } from "@/lib/configuration/shape-helpers";
@@ -70,6 +71,18 @@ function priceDetailFields(price: PriceBreakdown, pricingData: PricingData) {
 }
 
 export async function POST(request: Request) {
+  // Winkelstatus "pauze" (30-11-2026, ingesteld in de beheertool): dan
+  // worden er geen nieuwe bestellingen aangenomen, ook niet als de pagina
+  // van de klant al open stond vóór de pauze begon. Vers uit de database
+  // (geen cache). Bij een storing geldt "open".
+  const shopStatus = await getShopStatus({ fresh: true });
+  if (shopStatus.mode === "pauze") {
+    return NextResponse.json(
+      { error: orderingPausedMessage(shopStatus.message) },
+      { status: 503 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
