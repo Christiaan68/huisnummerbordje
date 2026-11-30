@@ -6,6 +6,7 @@ import { siteContent, companyInfo } from "@/config/site-content";
 import { getLivePricingData } from "@/lib/configuration/livePricing";
 import { getFaqItems } from "@/lib/faq/fetchFaq";
 import { resolveFaqTokens } from "@/lib/faq/resolveTokens";
+import { renderFaqAnswer } from "@/lib/faq/renderAnswer";
 import { FAQ_CATEGORIES } from "@/lib/faq/categories";
 import { getNotificationEmail } from "@/lib/email/settings";
 import { getDeliveryWeeks } from "@/lib/shop-texts";
@@ -110,7 +111,9 @@ export default async function FaqPage() {
                           </span>
                         </summary>
                         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                          {resolveFaqTokens(item.answer, pricingData, contactEmail, deliveryWeeks)}
+                          {renderFaqAnswer(
+                            resolveFaqTokens(item.answer, pricingData, contactEmail, deliveryWeeks)
+                          )}
                         </p>
                       </details>
                     ))}
