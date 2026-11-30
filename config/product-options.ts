@@ -151,9 +151,10 @@ export const productShapes: ProductShape[] = [
 ];
 
 export const productColors: ProductColor[] = [
-  { id: "black", name: "Zwart", slug: "black", hex: "#111111", ralCode: "RAL 9005", active: true, createdAt: "" },
+  // Volgorde = volgorde in de configurator (Christiaan 30-11-2026).
   { id: "white", name: "Wit", slug: "white", hex: "#F7F5F0", ralCode: "RAL 9016", active: true, createdAt: "" },
   { id: "navy", name: "Donkerblauw", slug: "navy", hex: "#1B2A41", ralCode: "RAL 5002", active: true, createdAt: "" },
+  { id: "black", name: "Zwart", slug: "black", hex: "#111111", ralCode: "RAL 9005", active: true, createdAt: "" },
   { id: "cream", name: "Crème", slug: "cream", hex: "#EFE6D8", ralCode: "RAL 1013", active: true, createdAt: "" },
   { id: "green", name: "Groen", slug: "green", hex: "#2F4B3C", ralCode: "RAL 6012", active: true, createdAt: "" },
   { id: "red", name: "Rood", slug: "red", hex: "#7A2020", ralCode: "RAL 3004", active: true, createdAt: "" },
@@ -176,9 +177,10 @@ export const productColors: ProductColor[] = [
  * niet de exacte drukkleur van het geëmailleerde bordje zelf.
  */
 export const productColorsOren: ProductColor[] = [
-  { id: "oren-zwart", name: "Zwart", slug: "oren-zwart", hex: "#111111", ralCode: "RAL 9005", active: true, createdAt: "" },
+  // Volgorde = volgorde in de configurator (Christiaan 30-11-2026).
   { id: "oren-wit", name: "Wit", slug: "oren-wit", hex: "#F7F5F0", ralCode: "RAL 9016", active: true, createdAt: "" },
   { id: "oren-donkerblauw", name: "Donkerblauw", slug: "oren-donkerblauw", hex: "#1E2A4A", ralCode: "RAL 5013", active: true, createdAt: "" },
+  { id: "oren-zwart", name: "Zwart", slug: "oren-zwart", hex: "#111111", ralCode: "RAL 9005", active: true, createdAt: "" },
   { id: "oren-creme", name: "Crème", slug: "oren-creme", hex: "#E9E0CB", ralCode: "RAL 9001", active: true, createdAt: "" },
   { id: "oren-groen", name: "Groen", slug: "oren-groen", hex: "#27392C", ralCode: "RAL 6009", active: true, createdAt: "" },
   { id: "oren-rood", name: "Rood", slug: "oren-rood", hex: "#7E292C", ralCode: "RAL 3011", active: true, createdAt: "" },
