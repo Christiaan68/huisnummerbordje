@@ -1135,6 +1135,12 @@ const EARS_DIGIT_WIDTHS: Record<string, number> = {
 // Kleine veiligheidsmarge tegen renderverschillen tussen browsers (zelfde
 // gedachte als de 4% bij CHAR_WIDTH_RATIO_BY_FONT in text-fit.ts).
 const EARS_WIDTH_SAFETY = 1.04;
+// Grootte van letters achter het huisnummer (bv. de "A" in "25A") op de 3
+// "oren"-vormen, t.o.v. de cijfergrootte — 2-12-2026 op verzoek van
+// Christiaan ("de letters mogen groter") groter dan de algemene
+// HOUSE_NUMBER_SUPERSCRIPT_RATIO (0.62). Alleen live preview; de
+// e-mailafbeelding en de borden zonder oren houden 0.62.
+export const EARS_LETTER_RATIO = 0.8;
 export function measureEarsNumberWidthEm(text: string): number {
   const bodoniBox = FONT_BOX_BY_ID.bodoni;
   const bodoniMap = widthMapFor("bodoni");
@@ -1146,7 +1152,7 @@ export function measureEarsNumberWidthEm(text: string): number {
         digit !== undefined
           ? digit
           : charWidth(bodoniBox, ch, bodoniMap) *
-            (seg.isLetters ? HOUSE_NUMBER_SUPERSCRIPT_RATIO : 1);
+            (seg.isLetters ? EARS_LETTER_RATIO : 1);
     }
   }
   return width * EARS_WIDTH_SAFETY;

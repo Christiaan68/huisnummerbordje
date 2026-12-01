@@ -35,6 +35,7 @@ import {
   computeOvalNumberSizeMm,
   measureTextWidthEm,
   measureEarsNumberWidthEm,
+  EARS_LETTER_RATIO,
   getScrewPositions,
   getScrewRadiusMm,
   splitHouseNumberSegments,
@@ -391,7 +392,13 @@ export function ProductPreview() {
     >
       {numberSegments.map((segment, index) =>
         segment.isLetters ? (
-          <span key={index} style={{ fontSize: `${HOUSE_NUMBER_SUPERSCRIPT_RATIO}em` }}>
+          <span
+            key={index}
+            style={{
+              // Oren-vormen: grotere letters (EARS_LETTER_RATIO, 2-12-2026).
+              fontSize: `${earsShape ? EARS_LETTER_RATIO : HOUSE_NUMBER_SUPERSCRIPT_RATIO}em`,
+            }}
+          >
             {segment.text}
           </span>
         ) : (
