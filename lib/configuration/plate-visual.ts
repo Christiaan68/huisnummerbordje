@@ -906,7 +906,16 @@ export function getEarsGeometry(
 // bodoni)` is dezelfde CSS-variabele die productFonts voor "bodoni"
 // gebruikt en staat al globaal beschikbaar (app/layout.tsx); Georgia/serif
 // blijven als terugval voor het geval die variabele onverhoopt ontbreekt.
-export const EARS_NUMBER_FONT_STACK = "var(--font-bodoni), Georgia, serif";
+//
+// 2-12-2026 (op verzoek van Christiaan): de CIJFERS op deze 3 vormen staan
+// nu in "Oud Hollands Klassiek 2.0" (var(--font-oud-hollands-klassiek), zie
+// app/layout.tsx). Dat lettertype geldt alleen voor 0-9 (unicode-
+// range), dus letters in bv. "25A" vallen vanzelf terug op Bodoni Moda en
+// houden hun bestaande weergave. Geldt alleen voor de live preview
+// (ProductPreview.tsx). De e-mailafbeelding (lib/email/plate-preview-
+// image.tsx) gebruikt deze stack NIET en tekent bewust nog in Bodoni Moda.
+export const EARS_NUMBER_FONT_STACK =
+  "var(--font-oud-hollands-klassiek), var(--font-bodoni), Georgia, serif";
 export const EARS_NUMBER_FONT_WEIGHT = 700;
 
 // Synthetische "lettertype-id" — bestaat niet in productFonts (dat zou een
