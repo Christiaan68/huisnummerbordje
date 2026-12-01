@@ -1118,6 +1118,40 @@ export function measureTextWidthEm(
   return width;
 }
 
+// Breedte (in em) van het huisnummer op de 3 "oren"-vormen in de LIVE
+// PREVIEW (2-12-2026). De cijfers staan daar in "Oud Hollands Klassiek
+// 2.0" (zie EARS_NUMBER_FONT_STACK), die veel smaller is dan Bodoni; met de
+// vaste Bodoni-verhouding ("ears-fixed-serif" in text-fit.ts) werd het
+// nummer daardoor onnodig klein. Cijferbreedtes hieronder zijn de echte
+// tekenbreedtes uit het fontbestand (app/fonts/OudHollandsKlassiek2-
+// Regular.woff2, in 1/1000 em). Letters/andere tekens worden nog steeds in
+// Bodoni getoond (als superscript), dus die tellen met de gemeten Bodoni-
+// breedtes mee. Alleen voor de live preview; de e-mailafbeelding tekent nog
+// in Bodoni en rekent daar ongewijzigd mee.
+const EARS_DIGIT_WIDTHS: Record<string, number> = {
+  "0": 0.437, "1": 0.29, "2": 0.413, "3": 0.428, "4": 0.447,
+  "5": 0.442, "6": 0.399, "7": 0.427, "8": 0.441, "9": 0.398,
+};
+// Kleine veiligheidsmarge tegen renderverschillen tussen browsers (zelfde
+// gedachte als de 4% bij CHAR_WIDTH_RATIO_BY_FONT in text-fit.ts).
+const EARS_WIDTH_SAFETY = 1.04;
+export function measureEarsNumberWidthEm(text: string): number {
+  const bodoniBox = FONT_BOX_BY_ID.bodoni;
+  const bodoniMap = widthMapFor("bodoni");
+  let width = bodoniBox.overhang;
+  for (const seg of splitHouseNumberSegments(text)) {
+    for (const ch of seg.text) {
+      const digit = EARS_DIGIT_WIDTHS[ch];
+      width +=
+        digit !== undefined
+          ? digit
+          : charWidth(bodoniBox, ch, bodoniMap) *
+            (seg.isLetters ? HOUSE_NUMBER_SUPERSCRIPT_RATIO : 1);
+    }
+  }
+  return width * EARS_WIDTH_SAFETY;
+}
+
 /**
  * Lettergrootte (mm) van het huisnummer op een OVAAL bord, zo groot
  * mogelijk zodat het hele letterbeeld (rechthoek om de tekst) binnen de

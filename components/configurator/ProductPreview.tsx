@@ -34,6 +34,7 @@ import {
   getScrewClearanceMarginsMm,
   computeOvalNumberSizeMm,
   measureTextWidthEm,
+  measureEarsNumberWidthEm,
   getScrewPositions,
   getScrewRadiusMm,
   splitHouseNumberSegments,
@@ -300,9 +301,12 @@ export function ProductPreview() {
       numberFontId: autoFitNumberFontId,
       line1FontId: line1Font?.id,
       line2FontId: line2Font?.id,
-      // Gemeten tekstbreedtes (23-11-2026), niet voor de "oren"-vormen.
+      // Gemeten tekstbreedtes (23-11-2026). Voor de "oren"-vormen sinds
+      // 2-12-2026 alleen de breedte van het huisnummer, met de smallere
+      // cijfers van Oud Hollands Klassiek (zie measureEarsNumberWidthEm in
+      // plate-visual.ts) — anders werd het nummer onnodig klein.
       ...(earsShape
-        ? {}
+        ? { numberWidthEm: measureEarsNumberWidthEm(numberText) }
         : {
             numberWidthEm: measureTextWidthEm(numberText, numberFont?.id, true),
             line1WidthEm: hasLine1 ? measureTextWidthEm(line1Text, line1Font?.id) : null,
