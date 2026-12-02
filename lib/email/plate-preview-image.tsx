@@ -62,6 +62,10 @@ const FONT_CONFIG_BY_ID: Record<
 };
 const FALLBACK_FONT_WEIGHT: SatoriFontWeight = 700;
 const EARS_DIGIT_FONT_NAME = "Oud Hollands Klassiek";
+// Correctie voor de letter achter het huisnummer op de oren-vormen (in em
+// van de cijfergrootte), zie de toelichting bij de letter-segmenten.
+const EARS_LETTER_SHIFT_UP_EM = 0.077;
+const EARS_LETTER_PULL_LEFT_EM = 0.031;
 
 export interface PlatePreviewImageInput {
   // `isOval` blijft bestaan voor achterwaartse compatibiliteit met de
@@ -712,7 +716,16 @@ export async function renderPlatePreviewPng(
                               line.sizePx *
                               (isEars ? EARS_LETTER_RATIO : HOUSE_NUMBER_SUPERSCRIPT_RATIO),
                             ...(isEars && earsLetterFontFamily
-                              ? { fontFamily: earsLetterFontFamily }
+                              ? {
+                                  fontFamily: earsLetterFontFamily,
+                                  // Twee lettertypes naast elkaar zet de
+                                  // renderer net anders neer dan de browser:
+                                  // de letter kwam te laag en te ver van het
+                                  // cijfer. Gemeten tegen de live preview
+                                  // (2-12-2026) en hiermee gelijkgetrokken.
+                                  marginTop: -line.sizePx * EARS_LETTER_SHIFT_UP_EM,
+                                  marginLeft: -line.sizePx * EARS_LETTER_PULL_LEFT_EM,
+                                }
                               : {}),
                           }}
                         >
