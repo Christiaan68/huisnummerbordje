@@ -36,6 +36,9 @@ import {
   measureTextWidthEm,
   measureEarsNumberWidthEm,
   EARS_LETTER_RATIO,
+  EARS_LETTER_FONT_STACK,
+  EARS_LETTER_RAISE_EM,
+  earsStretchFactor,
   getScrewPositions,
   getScrewRadiusMm,
   splitHouseNumberSegments,
@@ -215,6 +218,8 @@ export function ProductPreview() {
   const line2Text = selection.extraLine2 || "Voorbeeldtekst";
 
   let numberFontSize = 34;
+  // Verticale uitrekking van het huisnummer op de oren-vormen (1 = geen).
+  let earsStretch = 1;
   let line1FontSize = 14;
   let line2FontSize = 14;
 
@@ -286,7 +291,7 @@ export function ProductPreview() {
       minMarginYMm = margins.minMarginYMm;
     }
 
-    const fit = computeAutoFit({
+    const fitInput: Parameters<typeof computeAutoFit>[0] = {
       widthMm: fitWidthMm,
       heightMm: fitHeightMm,
       numberChars: visualCharCount(numberText),
@@ -313,7 +318,15 @@ export function ProductPreview() {
             line1WidthEm: hasLine1 ? measureTextWidthEm(line1Text, line1Font?.id) : null,
             line2WidthEm: hasLine2 ? measureTextWidthEm(line2Text, line2Font?.id) : null,
           }),
-    });
+    };
+    const fit = computeAutoFit(fitInput);
+    // Oren-vormen: hoe groot zou het nummer zijn als alleen de HOOGTE telde?
+    // Verschil = ruimte om het nummer verticaal uit te rekken (zie
+    // earsStretchFactor in plate-visual.ts).
+    if (earsShape) {
+      const heightFit = computeAutoFit({ ...fitInput, numberWidthEm: 0.3 });
+      earsStretch = earsStretchFactor(fit.numberSizeMm, heightFit.numberSizeMm);
+    }
     // pxPerMm zet mm-coördinaten (dezelfde schaal als het middenvlak/de
     // oren, plateWidth) om naar px — op basis van de WERKELIJK gerenderde
     // breedte van het vlak (measuredPlateWidthPx, zie hierboven), niet een
@@ -387,7 +400,12 @@ export function ProductPreview() {
           : FONT_WEIGHT_BY_ID[numberFont?.id ?? ""] ?? DEFAULT_FONT_WEIGHT,
         whiteSpace: "nowrap",
         display: "flex",
-        alignItems: "flex-start",
+        // Oren-vormen: letters op de basislijn + vaste verschuiving omhoog
+        // (EARS_LETTER_RAISE_EM), zie plate-visual.ts — browser-onafhankelijk.
+        alignItems: earsShape ? "baseline" : "flex-start",
+        ...(earsShape && earsStretch > 1
+          ? { transform: `scaleY(${earsStretch})`, transformOrigin: "center" }
+          : {}),
       }}
     >
       {numberSegments.map((segment, index) =>
@@ -397,6 +415,13 @@ export function ProductPreview() {
             style={{
               // Oren-vormen: grotere letters (EARS_LETTER_RATIO, 2-12-2026).
               fontSize: `${earsShape ? EARS_LETTER_RATIO : HOUSE_NUMBER_SUPERSCRIPT_RATIO}em`,
+              ...(earsShape
+                ? {
+                    fontFamily: EARS_LETTER_FONT_STACK,
+                    position: "relative" as const,
+                    top: `-${EARS_LETTER_RAISE_EM}em`,
+                  }
+                : {}),
             }}
           >
             {segment.text}

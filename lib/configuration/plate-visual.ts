@@ -1141,6 +1141,31 @@ const EARS_WIDTH_SAFETY = 1.04;
 // HOUSE_NUMBER_SUPERSCRIPT_RATIO (0.62). Live preview én e-mailafbeelding;
 // de borden zonder oren houden 0.62.
 export const EARS_LETTER_RATIO = 0.8;
+// Plaatsing van die letters (2-12-2026, na een test in Safari): de letter
+// staat op dezelfde basislijn als de cijfers (alignItems "baseline") en wordt
+// daarna precies zo ver omhoog geschoven dat de bovenkant van de letter
+// gelijk ligt met de bovenkant van de cijfers. Zo hangt de plaatsing niet
+// meer af van hoe een browser (of de e-mailrenderer) de regelhoogte van twee
+// verschillende lettertypes berekent — dat verschilde tussen Chrome, Safari
+// en de e-mailafbeelding. Letters staan expliciet in Bodoni Moda.
+// Cijferhoogte Oud Hollands Klassiek: 0,74 em; hoofdletterhoogte Bodoni
+// Moda: ±0,764 em (gemeten uit de fontbestanden).
+// Langgerekt huisnummer op de oren-vormen (2-12-2026, op verzoek van
+// Christiaan): is het nummer door de BREEDTE beperkt (bv. "25A", "1234"),
+// dan blijft er boven en onder ruimte over. Het hele nummer wordt dan
+// verticaal uitgerekt (scaleY) tot het de hoogte net zo vult als een kort
+// nummer, met deze bovengrens zodat de cijfers niet vervormd ogen.
+export const EARS_MAX_STRETCH = 1.4;
+export function earsStretchFactor(widthLimitedSizeMm: number, heightLimitedSizeMm: number): number {
+  if (!(widthLimitedSizeMm > 0)) return 1;
+  return Math.min(EARS_MAX_STRETCH, Math.max(1, heightLimitedSizeMm / widthLimitedSizeMm));
+}
+export const EARS_LETTER_FONT_STACK = "var(--font-bodoni), Georgia, serif";
+const EARS_DIGIT_HEIGHT_EM = 0.74;
+const BODONI_CAP_HEIGHT_EM = 0.764;
+/** Verschuiving omhoog van de letter, in em van de LETTERgrootte. */
+export const EARS_LETTER_RAISE_EM =
+  (EARS_DIGIT_HEIGHT_EM - EARS_LETTER_RATIO * BODONI_CAP_HEIGHT_EM) / EARS_LETTER_RATIO;
 export function measureEarsNumberWidthEm(text: string): number {
   const bodoniBox = FONT_BOX_BY_ID.bodoni;
   const bodoniMap = widthMapFor("bodoni");

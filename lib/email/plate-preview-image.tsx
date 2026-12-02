@@ -17,6 +17,7 @@ import {
   measureTextWidthEm,
   measureEarsNumberWidthEm,
   EARS_LETTER_RATIO,
+  earsStretchFactor,
   getScrewPositions,
   getScrewRadiusMm,
   splitHouseNumberSegments,
@@ -62,9 +63,10 @@ const FONT_CONFIG_BY_ID: Record<
 };
 const FALLBACK_FONT_WEIGHT: SatoriFontWeight = 700;
 const EARS_DIGIT_FONT_NAME = "Oud Hollands Klassiek";
-// Correctie voor de letter achter het huisnummer op de oren-vormen (in em
-// van de cijfergrootte), zie de toelichting bij de letter-segmenten.
-const EARS_LETTER_SHIFT_UP_EM = 0.077;
+// Correctie voor de letter achter het huisnummer op de oren-vormen, in em
+// van de cijfergrootte, gemeten in de e-mailrenderer (2-12-2026): zonder
+// correctie stond de letter iets te laag en te ver van het cijfer.
+const EARS_LETTER_SHIFT_UP_EM = 0.025;
 const EARS_LETTER_PULL_LEFT_EM = 0.031;
 
 export interface PlatePreviewImageInput {
@@ -258,7 +260,7 @@ export async function renderPlatePreviewPng(
     minMarginYMm = margins.minMarginYMm;
   }
 
-  const fit = computeAutoFit({
+  const fitInput: Parameters<typeof computeAutoFit>[0] = {
     widthMm: fitWidthMm,
     heightMm: fitHeightMm,
     numberChars: visualCharCount(numberText),
@@ -282,7 +284,16 @@ export async function renderPlatePreviewPng(
           line1WidthEm: hasLine1 ? measureTextWidthEm(line1Text as string, line1FontId) : null,
           line2WidthEm: hasLine2 ? measureTextWidthEm(line2Text as string, line2FontId) : null,
         }),
-  });
+  };
+  const fit = computeAutoFit(fitInput);
+  // Oren-vormen: verticale uitrekking van het huisnummer als de breedte de
+  // beperking is — zelfde als de live preview (earsStretchFactor).
+  const earsStretch = isEars
+    ? earsStretchFactor(
+        fit.numberSizeMm,
+        computeAutoFit({ ...fitInput, numberWidthEm: 0.3 }).numberSizeMm
+      )
+    : 1;
 
   // Ovaal bord zonder extra regels: eigen berekening die het hele
   // letterbeeld binnen de kaderellips houdt (23-11-2026), zie
@@ -686,6 +697,9 @@ export async function renderPlatePreviewPng(
                   // vertical-align, vandaar deze flex-aanpak i.p.v. de
                   // eenvoudigere CSS die in een gewone browser zou volstaan.
                   alignItems: "flex-start",
+                  ...(line === numberLine && isEars && earsStretch > 1
+                    ? { transform: `scaleY(${earsStretch})` }
+                    : {}),
                   marginTop:
                     index === 0
                       ? 0
@@ -715,14 +729,15 @@ export async function renderPlatePreviewPng(
                             fontSize:
                               line.sizePx *
                               (isEars ? EARS_LETTER_RATIO : HOUSE_NUMBER_SUPERSCRIPT_RATIO),
+                            // Oren-vormen: bovenkant van de letter gelijk
+                            // met de bovenkant van de cijfers, net als de
+                            // live preview. De e-mailrenderer (Satori) kent
+                            // geen basislijn-uitlijning; daarom hier een
+                            // gemeten correctie t.o.v. "flex-start"
+                            // (2-12-2026, zie EARS_LETTER_SHIFT_UP_EM).
                             ...(isEars && earsLetterFontFamily
                               ? {
                                   fontFamily: earsLetterFontFamily,
-                                  // Twee lettertypes naast elkaar zet de
-                                  // renderer net anders neer dan de browser:
-                                  // de letter kwam te laag en te ver van het
-                                  // cijfer. Gemeten tegen de live preview
-                                  // (2-12-2026) en hiermee gelijkgetrokken.
                                   marginTop: -line.sizePx * EARS_LETTER_SHIFT_UP_EM,
                                   marginLeft: -line.sizePx * EARS_LETTER_PULL_LEFT_EM,
                                 }
