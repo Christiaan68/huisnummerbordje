@@ -563,6 +563,14 @@ export function ProductPreview() {
           className="relative flex flex-col items-center justify-center p-7 text-center shadow-[0_20px_35px_rgba(0,0,0,0.35)] transition-all duration-300"
           style={{
             aspectRatio: ratio,
+            // Oren-vormen (2-12-2026): het bordje houdt ALTIJD zijn eigen
+            // verhouding. Zonder minHeight 0 mag een element met
+            // aspectRatio van CSS hoger worden zodra de inhoud (het
+            // huisnummer, 1 em hoog + de p-7-binnenruimte) niet past —
+            // dan werd het vlak bij hoge cijfers (bv. "4") niet meer
+            // vierkant. De binnenruimte is hier niet nodig: de tekstgrootte
+            // houdt al rekening met het middenvlak (computeAutoFit).
+            ...(earsShape ? { minHeight: 0, padding: 0 } : {}),
             borderRadius: isOval ? "50%" : "12px",
             color: textColor,
             // De configurator-achtergrond zet een text-shadow op de
