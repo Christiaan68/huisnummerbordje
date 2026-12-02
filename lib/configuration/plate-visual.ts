@@ -1155,13 +1155,21 @@ export const EARS_LETTER_RATIO = 0.8;
 // dan blijft er boven en onder ruimte over. Het hele nummer wordt dan
 // verticaal uitgerekt (scaleY) tot het de hoogte net zo vult als een kort
 // nummer, met deze bovengrens zodat de cijfers niet vervormd ogen.
-export const EARS_MAX_STRETCH = 1.4;
+// 2-12-2026 (tweede stap, "ook de 4 mag uitgerekter"): niet alleen brede
+// nummers, maar elk nummer wordt uitgerekt tot de CIJFERS (inkt, 0,74 em)
+// EARS_FILL van de beschikbare hoogte vullen — ook een enkel cijfer.
+export const EARS_MAX_STRETCH = 1.6;
+const EARS_FILL = 0.95;
 export function earsStretchFactor(widthLimitedSizeMm: number, heightLimitedSizeMm: number): number {
   if (!(widthLimitedSizeMm > 0)) return 1;
-  return Math.min(EARS_MAX_STRETCH, Math.max(1, heightLimitedSizeMm / widthLimitedSizeMm));
+  const wanted = (EARS_FILL * heightLimitedSizeMm) / (EARS_DIGIT_HEIGHT_EM * widthLimitedSizeMm);
+  return Math.min(EARS_MAX_STRETCH, Math.max(1, wanted));
 }
+// Uitrekken vanuit het midden van de cijfers (niet het midden van de
+// regelhoogte): de cijfers lopen van 0,08 tot 0,82 em, midden ±45%.
+export const EARS_STRETCH_ORIGIN = "50% 45%";
 export const EARS_LETTER_FONT_STACK = "var(--font-bodoni), Georgia, serif";
-const EARS_DIGIT_HEIGHT_EM = 0.74;
+export const EARS_DIGIT_HEIGHT_EM = 0.74;
 const BODONI_CAP_HEIGHT_EM = 0.764;
 /** Verschuiving omhoog van de letter, in em van de LETTERgrootte. */
 export const EARS_LETTER_RAISE_EM =

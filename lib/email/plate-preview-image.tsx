@@ -698,7 +698,21 @@ export async function renderPlatePreviewPng(
                   // eenvoudigere CSS die in een gewone browser zou volstaan.
                   alignItems: "flex-start",
                   ...(line === numberLine && isEars && earsStretch > 1
-                    ? { transform: `scaleY(${earsStretch})` }
+                    ? {
+                        // Satori negeert transformOrigin en rekt uit vanuit
+                        // het midden van de regel-box; de cijfers zitten
+                        // daar niet precies in het midden. Gemeten
+                        // (2-12-2026): midden van de cijfers ligt 0,127 em
+                        // (alleen cijfers) of 0,047 em (met letters) onder
+                        // het box-midden — met translateY gecompenseerd,
+                        // zodat de uitgerekte cijfers precies midden in
+                        // het vlak staan.
+                        transform: `translateY(${
+                          -earsStretch *
+                          line.sizePx *
+                          (/[^0-9]/.test(line.text) ? 0.047 : 0.127)
+                        }px) scaleY(${earsStretch})`,
+                      }
                     : {}),
                   marginTop:
                     index === 0

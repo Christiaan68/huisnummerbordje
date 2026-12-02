@@ -39,6 +39,7 @@ import {
   EARS_LETTER_FONT_STACK,
   EARS_LETTER_RAISE_EM,
   earsStretchFactor,
+  EARS_STRETCH_ORIGIN,
   getScrewPositions,
   getScrewRadiusMm,
   splitHouseNumberSegments,
@@ -404,7 +405,7 @@ export function ProductPreview() {
         // (EARS_LETTER_RAISE_EM), zie plate-visual.ts — browser-onafhankelijk.
         alignItems: earsShape ? "baseline" : "flex-start",
         ...(earsShape && earsStretch > 1
-          ? { transform: `scaleY(${earsStretch})`, transformOrigin: "center" }
+          ? { transform: `scaleY(${earsStretch})`, transformOrigin: EARS_STRETCH_ORIGIN }
           : {}),
       }}
     >
