@@ -9,6 +9,7 @@ import {
   Roboto_Condensed,
   Pinyon_Script,
 } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import { cookies } from "next/headers";
 import "./globals.css";
@@ -119,6 +120,28 @@ const pinyonScript = Pinyon_Script({
   display: "swap",
 });
 
+// "Oud Hollands Klassiek 2.0" (2-12-2026, op verzoek van Christiaan) —
+// ALLEEN voor de huisnummercijfers op de 3 "oren"-vormen (zie
+// EARS_NUMBER_FONT_STACK in lib/configuration/plate-visual.ts). Het bestand
+// bevat alleen de cijfers 0-9; via unicode-range (U+0030-0039) gebruikt de
+// browser het ook alleen daarvoor. Letters (bv. de "A" in "25A") vallen
+// daardoor vanzelf terug op het volgende lettertype in de stack (Bodoni
+// Moda), dus hun bestaande weergave blijft gelijk. weight "100 900": het
+// bestand heeft alleen Regular, maar de preview tekent de oren-cijfers op
+// gewicht 700 — met dit bereik gebruikt de browser het bestand zoals het is,
+// zonder een nagemaakte (synthetische) vette versie. adjustFontFallback:
+// false, zodat de terugval naar Bodoni Moda niet door een door Next.js
+// berekend vervanglettertype wordt onderschept.
+const oudHollandsKlassiek = localFont({
+  src: "./fonts/OudHollandsKlassiek2-Regular.woff2",
+  variable: "--font-oud-hollands-klassiek",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0030-0039" }],
+});
+
 export const metadata: Metadata = {
   title: "Geëmailleerde Huisnummerborden | Duurzaam. Opvallend. Authentiek.",
   description:
@@ -143,7 +166,7 @@ export default async function RootLayout({
   return (
     <html
       lang="nl"
-      className={`${inter.variable} ${fraunces.variable} ${unifrakturCook.variable} ${bodoniModa.variable} ${sairaStencilOne.variable} ${tinos.variable} ${robotoCondensed.variable} ${pinyonScript.variable}`}
+      className={`${inter.variable} ${fraunces.variable} ${unifrakturCook.variable} ${bodoniModa.variable} ${sairaStencilOne.variable} ${tinos.variable} ${robotoCondensed.variable} ${pinyonScript.variable} ${oudHollandsKlassiek.variable}`}
     >
       <body className="min-h-screen font-sans antialiased">
         {/* Google Consent Mode — standaardstatus, toegevoegd 27-8-2026 in
