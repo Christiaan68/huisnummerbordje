@@ -911,9 +911,9 @@ export function getEarsGeometry(
 // nu in "Oud Hollands Klassiek 2.0" (var(--font-oud-hollands-klassiek), zie
 // app/layout.tsx). Dat lettertype geldt alleen voor 0-9 (unicode-
 // range), dus letters in bv. "25A" vallen vanzelf terug op Bodoni Moda en
-// houden hun bestaande weergave. Geldt alleen voor de live preview
-// (ProductPreview.tsx). De e-mailafbeelding (lib/email/plate-preview-
-// image.tsx) gebruikt deze stack NIET en tekent bewust nog in Bodoni Moda.
+// houden hun bestaande weergave. Deze CSS-stack geldt voor de live preview
+// (ProductPreview.tsx); de e-mailafbeelding (lib/email/plate-preview-
+// image.tsx) laadt hetzelfde lettertype sinds 2-12-2026 apart (.ttf).
 export const EARS_NUMBER_FONT_STACK =
   "var(--font-oud-hollands-klassiek), var(--font-bodoni), Georgia, serif";
 export const EARS_NUMBER_FONT_WEIGHT = 700;
@@ -1126,8 +1126,8 @@ export function measureTextWidthEm(
 // tekenbreedtes uit het fontbestand (app/fonts/OudHollandsKlassiek2-
 // Regular.woff2, in 1/1000 em). Letters/andere tekens worden nog steeds in
 // Bodoni getoond (als superscript), dus die tellen met de gemeten Bodoni-
-// breedtes mee. Alleen voor de live preview; de e-mailafbeelding tekent nog
-// in Bodoni en rekent daar ongewijzigd mee.
+// breedtes mee. Gebruikt door de live preview én (sinds 2-12-2026) de
+// e-mailafbeelding.
 const EARS_DIGIT_WIDTHS: Record<string, number> = {
   "0": 0.437, "1": 0.29, "2": 0.413, "3": 0.428, "4": 0.447,
   "5": 0.442, "6": 0.399, "7": 0.427, "8": 0.441, "9": 0.398,
@@ -1138,8 +1138,8 @@ const EARS_WIDTH_SAFETY = 1.04;
 // Grootte van letters achter het huisnummer (bv. de "A" in "25A") op de 3
 // "oren"-vormen, t.o.v. de cijfergrootte — 2-12-2026 op verzoek van
 // Christiaan ("de letters mogen groter") groter dan de algemene
-// HOUSE_NUMBER_SUPERSCRIPT_RATIO (0.62). Alleen live preview; de
-// e-mailafbeelding en de borden zonder oren houden 0.62.
+// HOUSE_NUMBER_SUPERSCRIPT_RATIO (0.62). Live preview én e-mailafbeelding;
+// de borden zonder oren houden 0.62.
 export const EARS_LETTER_RATIO = 0.8;
 export function measureEarsNumberWidthEm(text: string): number {
   const bodoniBox = FONT_BOX_BY_ID.bodoni;

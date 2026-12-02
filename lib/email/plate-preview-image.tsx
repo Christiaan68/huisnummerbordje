@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { computeAutoFit, visualCharCount } from "@/lib/configuration/text-fit";
 import { loadGoogleFont } from "@/lib/email/google-fonts";
+import { OUD_HOLLANDS_KLASSIEK_TTF_BASE64 } from "@/lib/email/fonts-oud-hollands-klassiek";
 import {
   DEFAULT_LINE_GAP_RATIO,
   EARS_AUTOFIT_FONT_KEY,
@@ -14,6 +15,8 @@ import {
   getScrewClearanceMarginsMm,
   computeOvalNumberSizeMm,
   measureTextWidthEm,
+  measureEarsNumberWidthEm,
+  EARS_LETTER_RATIO,
   getScrewPositions,
   getScrewRadiusMm,
   splitHouseNumberSegments,
@@ -58,6 +61,7 @@ const FONT_CONFIG_BY_ID: Record<
   "commercial-script": { googleFamily: "Pinyon Script", weight: 400 },
 };
 const FALLBACK_FONT_WEIGHT: SatoriFontWeight = 700;
+const EARS_DIGIT_FONT_NAME = "Oud Hollands Klassiek";
 
 export interface PlatePreviewImageInput {
   // `isOval` blijft bestaan voor achterwaartse compatibiliteit met de
@@ -264,9 +268,11 @@ export async function renderPlatePreviewPng(
     numberFontId: autoFitNumberFontId,
     line1FontId,
     line2FontId,
-    // Gemeten tekstbreedtes (23-11-2026), niet voor de "oren"-vormen.
+    // Gemeten tekstbreedtes (23-11-2026). Voor de "oren"-vormen sinds
+    // 2-12-2026 de breedte met de smalle cijfers van Oud Hollands Klassiek,
+    // precies zoals in de live preview (ProductPreview.tsx).
     ...(isEars
-      ? {}
+      ? { numberWidthEm: measureEarsNumberWidthEm(numberText) }
       : {
           numberWidthEm: measureTextWidthEm(numberText, numberFontId, true),
           line1WidthEm: hasLine1 ? measureTextWidthEm(line1Text as string, line1FontId) : null,
@@ -345,6 +351,36 @@ export async function renderPlatePreviewPng(
     }
   }
 
+  // 2-12-2026: de CIJFERS op de 3 "oren"-vormen staan, net als in de live
+  // preview, in "Oud Hollands Klassiek 2.0" (ingebakken .ttf, zie
+  // lib/email/fonts-oud-hollands-klassiek.ts). Letters blijven Bodoni Moda
+  // (hierboven opgehaald). Geregistreerd op gewicht 700 omdat de oren-
+  // regel op 700 getekend wordt; het bestand zelf heeft maar 1 gewicht.
+  let earsDigitFontFamily: string | undefined;
+  if (isEars) {
+    try {
+      const buf = Buffer.from(OUD_HOLLANDS_KLASSIEK_TTF_BASE64, "base64");
+      fonts.push({
+        name: EARS_DIGIT_FONT_NAME,
+        data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer,
+        weight: 700,
+        style: "normal",
+      });
+      earsDigitFontFamily = EARS_DIGIT_FONT_NAME;
+    } catch (fontError) {
+      console.error(
+        "Laden van Oud Hollands Klassiek voor de e-mailafbeelding is mislukt, cijfers vallen terug op Bodoni Moda:",
+        fontError instanceof Error ? fontError.message : fontError
+      );
+    }
+  }
+
+  // Letters op de oren-vormen expliciet in Bodoni Moda (niet geërfd), zodat
+  // de renderer elk stukje met het juiste lettertype meet en tekent.
+  const earsLetterFontFamily = isEars
+    ? resolvedByFontId.get("bodoni")?.fontFamily
+    : undefined;
+
   function resolveFont(id: string | null | undefined) {
     if (!id) return { fontFamily: undefined, fontWeight: FALLBACK_FONT_WEIGHT };
     const resolved = resolvedByFontId.get(id);
@@ -369,6 +405,9 @@ export async function renderPlatePreviewPng(
     // ProductPreview.tsx.
     gapRatio: number;
   };
+  // (2-12-2026: de CIJFERS op de oren-vormen worden hieronder, per segment,
+  // in Oud Hollands Klassiek getekend — zie earsDigitFontFamily; deze
+  // regel-instelling geldt daar nog voor de letters.)
   // Bij shapeKind "ears" altijd de vaste typografie (Bodoni Moda, zie
   // EARS_NUMBER_FONT_STACK in plate-visual.ts) i.p.v. een door de klant
   // gekozen lettertype — maar WEL via resolveFont("bodoni") opgehaald (zie
@@ -667,13 +706,29 @@ export async function renderPlatePreviewPng(
                           key={segIndex}
                           style={{
                             display: "flex",
-                            fontSize: line.sizePx * HOUSE_NUMBER_SUPERSCRIPT_RATIO,
+                            // Oren-vormen: grotere letters (EARS_LETTER_RATIO,
+                            // 2-12-2026), zelfde als de live preview.
+                            fontSize:
+                              line.sizePx *
+                              (isEars ? EARS_LETTER_RATIO : HOUSE_NUMBER_SUPERSCRIPT_RATIO),
+                            ...(isEars && earsLetterFontFamily
+                              ? { fontFamily: earsLetterFontFamily }
+                              : {}),
                           }}
                         >
                           {segment.text}
                         </div>
                       ) : (
-                        <div key={segIndex} style={{ display: "flex" }}>
+                        <div
+                          key={segIndex}
+                          style={{
+                            display: "flex",
+                            // Oren-vormen: cijfers in Oud Hollands Klassiek.
+                            ...(isEars && earsDigitFontFamily
+                              ? { fontFamily: earsDigitFontFamily }
+                              : {}),
+                          }}
+                        >
                           {segment.text}
                         </div>
                       )
