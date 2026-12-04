@@ -4,6 +4,7 @@ import { contactDetailsSchema } from "@/lib/validation/contact.schema";
 import {
   calculatePrice,
   totalCentsForQuantity,
+  shippingForQuantity,
   type PriceBreakdown,
 } from "@/lib/configuration/pricing";
 import { getLivePricingData, type PricingData } from "@/lib/configuration/livePricing";
@@ -216,9 +217,11 @@ export async function POST(request: Request) {
       priceFrameSurchargeCents: price.frameSurchargeCents,
       // Leveringskosten (toegevoegd 17-9-2026) — door de prijstool bepaald
       // op basis van dit product/deze maat, zie lib/configuration/pricing.ts.
-      shippingCarrierName: price.shippingCarrierName,
-      shippingTierName: price.shippingTierName,
-      shippingCostCents: price.shippingCostCents,
+      // Sinds 4-12-2026 per aantal: bij meer dan 3 borden één staffel hoger
+      // (shippingForQuantity in lib/configuration/pricing.ts).
+      shippingCarrierName: shippingForQuantity(price, Number(contact.quantity)).carrierName,
+      shippingTierName: shippingForQuantity(price, Number(contact.quantity)).tierName,
+      shippingCostCents: shippingForQuantity(price, Number(contact.quantity)).costCents,
       ...priceDetailFields(price, pricingData),
     };
 
@@ -346,9 +349,11 @@ export async function POST(request: Request) {
       priceFrameSurchargeCents: price.frameSurchargeCents,
       // Leveringskosten (toegevoegd 17-9-2026) — door de prijstool bepaald
       // op basis van dit product/deze maat, zie lib/configuration/pricing.ts.
-      shippingCarrierName: price.shippingCarrierName,
-      shippingTierName: price.shippingTierName,
-      shippingCostCents: price.shippingCostCents,
+      // Sinds 4-12-2026 per aantal: bij meer dan 3 borden één staffel hoger
+      // (shippingForQuantity in lib/configuration/pricing.ts).
+      shippingCarrierName: shippingForQuantity(price, Number(contact.quantity)).carrierName,
+      shippingTierName: shippingForQuantity(price, Number(contact.quantity)).tierName,
+      shippingCostCents: shippingForQuantity(price, Number(contact.quantity)).costCents,
       ...priceDetailFields(price, pricingData),
     };
 
