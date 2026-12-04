@@ -914,6 +914,10 @@ export function getEarsGeometry(
 // houden hun bestaande weergave. Deze CSS-stack geldt voor de live preview
 // (ProductPreview.tsx); de e-mailafbeelding (lib/email/plate-preview-
 // image.tsx) laadt hetzelfde lettertype sinds 2-12-2026 apart (.ttf).
+// 4-12-2026: de live preview gebruikt nu "Oud Hollands Klassiek 2.2" voor
+// het hele huisnummer, ook de letters (zie measureEars22NumberWidthEm). De
+// EARS_LETTER_*-waarden hieronder gelden alleen nog voor de
+// e-mailafbeelding (2.0).
 export const EARS_NUMBER_FONT_STACK =
   "var(--font-oud-hollands-klassiek), var(--font-bodoni), Georgia, serif";
 export const EARS_NUMBER_FONT_WEIGHT = 700;
@@ -1187,6 +1191,47 @@ export function measureEarsNumberWidthEm(text: string): number {
           : charWidth(bodoniBox, ch, bodoniMap) *
             (seg.isLetters ? EARS_LETTER_RATIO : 1);
     }
+  }
+  return width * EARS_WIDTH_SAFETY;
+}
+
+// Live preview van de 3 "oren"-vormen sinds 4-12-2026: het hele huisnummer
+// (cijfers én letters) staat in "Oud Hollands Klassiek 2.2" (zie
+// app/layout.tsx). De letters zitten in het font al kleiner en verhoogd,
+// dus géén aparte verkleining/verschuiving meer in de preview. Breedtes
+// hieronder komen uit source/glyphs.json van versie 2.2 (in em). De
+// cijfers zijn gelijk aan 2.0 (EARS_DIGIT_WIDTHS). Kerning tussen cijfers
+// telt — net als vóór 2.2 — niet mee, zodat een losse "25" exact even groot
+// blijft. Na een cijfer krijgt een letter in het font extra ruimte (±0,06
+// em); die telt wel mee (EARS22_DIGIT_TO_LETTER_GAP, ruim genomen). De
+// bestelmail-afbeelding gebruikt nog measureEarsNumberWidthEm (2.0).
+const EARS22_LETTER_WIDTHS: Record<string, number> = {
+  A: 0.292, B: 0.262, C: 0.22, D: 0.26, E: 0.26, F: 0.256, G: 0.262, H: 0.289, I: 0.152,
+  J: 0.211, K: 0.297, L: 0.254, M: 0.345, N: 0.286, O: 0.238, P: 0.257, Q: 0.265, R: 0.3,
+  S: 0.241, T: 0.263, U: 0.269, V: 0.28, W: 0.401, X: 0.277, Y: 0.261, Z: 0.234,
+  a: 0.248, b: 0.237, c: 0.202, d: 0.238, e: 0.2, f: 0.167, g: 0.249, h: 0.259, i: 0.137,
+  j: 0.162, k: 0.259, l: 0.137, m: 0.373, n: 0.259, o: 0.208, p: 0.238, q: 0.239, r: 0.196,
+  s: 0.212, t: 0.159, u: 0.259, v: 0.227, w: 0.352, x: 0.25, y: 0.237, z: 0.203,
+  " ": 0.25,
+};
+const EARS22_DIGIT_TO_LETTER_GAP = 0.062;
+export function measureEars22NumberWidthEm(text: string): number {
+  const bodoniBox = FONT_BOX_BY_ID.bodoni;
+  const bodoniMap = widthMapFor("bodoni");
+  let width = bodoniBox.overhang;
+  let prev = "";
+  for (const ch of text) {
+    const digit = EARS_DIGIT_WIDTHS[ch];
+    const letter = EARS22_LETTER_WIDTHS[ch];
+    if (digit !== undefined) width += digit;
+    else if (letter !== undefined) {
+      width += letter;
+      if (EARS_DIGIT_WIDTHS[prev] !== undefined && ch !== " ") width += EARS22_DIGIT_TO_LETTER_GAP;
+    } else {
+      // Teken dat niet in 2.2 zit: de browser valt terug op Bodoni Moda.
+      width += charWidth(bodoniBox, ch, bodoniMap);
+    }
+    prev = ch;
   }
   return width * EARS_WIDTH_SAFETY;
 }

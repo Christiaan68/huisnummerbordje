@@ -120,26 +120,36 @@ const pinyonScript = Pinyon_Script({
   display: "swap",
 });
 
-// "Oud Hollands Klassiek 2.0" (2-12-2026, op verzoek van Christiaan) —
-// ALLEEN voor de huisnummercijfers op de 3 "oren"-vormen (zie
-// EARS_NUMBER_FONT_STACK in lib/configuration/plate-visual.ts). Het bestand
-// bevat alleen de cijfers 0-9; via unicode-range (U+0030-0039) gebruikt de
-// browser het ook alleen daarvoor. Letters (bv. de "A" in "25A") vallen
-// daardoor vanzelf terug op het volgende lettertype in de stack (Bodoni
-// Moda), dus hun bestaande weergave blijft gelijk. weight "100 900": het
-// bestand heeft alleen Regular, maar de preview tekent de oren-cijfers op
-// gewicht 700 — met dit bereik gebruikt de browser het bestand zoals het is,
-// zonder een nagemaakte (synthetische) vette versie. adjustFontFallback:
-// false, zodat de terugval naar Bodoni Moda niet door een door Next.js
-// berekend vervanglettertype wordt onderschept.
+// "Oud Hollands Klassiek 2.2" (4-12-2026, op verzoek van Christiaan; was
+// 2.0 sinds 2-12-2026) — ALLEEN voor het huisnummer op de 3 "oren"-vormen
+// in de live preview (zie EARS_NUMBER_FONT_STACK in
+// lib/configuration/plate-visual.ts). Versie 2.2 bevat 0-9, A-Z, a-z en de
+// spatie; de letters staan in het font zelf al kleiner en verhoogd naast de
+// cijfers (typ gewoon "25a"). De cijfers zijn gelijk aan 2.0. Kerning staat
+// aan op het bord (fontKerning "normal" in ProductPreview.tsx): daardoor
+// komen bij "25a" de 2 en 5 dichter bij elkaar, een losse "25" blijft gelijk.
+// De bestelmail-afbeelding gebruikt nog 2.0 (aparte .ttf in
+// lib/email/fonts-oud-hollands-klassiek.ts) en is bewust niet gewijzigd.
+// weight "100 900": het bestand heeft alleen Regular, maar de preview tekent
+// de oren-cijfers op gewicht 700 — met dit bereik gebruikt de browser het
+// bestand zoals het is, zonder nagemaakte (synthetische) vette versie.
+// adjustFontFallback: false, zodat Next.js geen eigen vervanglettertype
+// berekent.
 const oudHollandsKlassiek = localFont({
-  src: "./fonts/OudHollandsKlassiek2-Regular.woff2",
+  src: "./fonts/OudHollandsKlassiek22-Regular.woff2",
   variable: "--font-oud-hollands-klassiek",
   weight: "100 900",
   style: "normal",
   display: "swap",
   adjustFontFallback: false,
-  declarations: [{ prop: "unicode-range", value: "U+0030-0039" }],
+  declarations: [
+    // Bewust ZONDER de spatie (U+0020): de browser haalt de regelmaten
+    // (basislijn) uit het eerste font dat een spatie bevat. Met de spatie
+    // erin zou het nummer een paar pixels verschuiven t.o.v. 2.0; zonder
+    // blijft een losse "25" exact gelijk. Spaties zijn in een huisnummer op
+    // de oren-vormen niet toegestaan (houseNumberEarsSchema).
+    { prop: "unicode-range", value: "U+0030-0039, U+0041-005A, U+0061-007A" },
+  ],
 });
 
 export const metadata: Metadata = {
