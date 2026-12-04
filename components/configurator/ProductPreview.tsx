@@ -307,7 +307,7 @@ export function ProductPreview() {
       line2FontId: line2Font?.id,
       // Gemeten tekstbreedtes (23-11-2026). Voor de "oren"-vormen sinds
       // 2-12-2026 alleen de breedte van het huisnummer, met de smallere
-      // cijfers van Oud Hollands Klassiek (zie measureEarsNumberWidthEm in
+      // cijfers van Oud Hollands Klassiek (zie measureEars22NumberWidthEm in
       // plate-visual.ts) — anders werd het nummer onnodig klein.
       // Sinds 4-12-2026: Oud Hollands Klassiek 2.2, cijfers én letters.
       ...(earsShape
