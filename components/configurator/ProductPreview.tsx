@@ -34,10 +34,7 @@ import {
   getScrewClearanceMarginsMm,
   computeOvalNumberSizeMm,
   measureTextWidthEm,
-  measureEarsNumberWidthEm,
-  EARS_LETTER_RATIO,
-  EARS_LETTER_FONT_STACK,
-  EARS_LETTER_RAISE_EM,
+  measureEars22NumberWidthEm,
   earsStretchFactor,
   EARS_STRETCH_ORIGIN,
   getScrewPositions,
@@ -312,8 +309,9 @@ export function ProductPreview() {
       // 2-12-2026 alleen de breedte van het huisnummer, met de smallere
       // cijfers van Oud Hollands Klassiek (zie measureEarsNumberWidthEm in
       // plate-visual.ts) — anders werd het nummer onnodig klein.
+      // Sinds 4-12-2026: Oud Hollands Klassiek 2.2, cijfers én letters.
       ...(earsShape
-        ? { numberWidthEm: measureEarsNumberWidthEm(numberText) }
+        ? { numberWidthEm: measureEars22NumberWidthEm(numberText) }
         : {
             numberWidthEm: measureTextWidthEm(numberText, numberFont?.id, true),
             line1WidthEm: hasLine1 ? measureTextWidthEm(line1Text, line1Font?.id) : null,
@@ -389,42 +387,51 @@ export function ProductPreview() {
   // als in de e-mailafbeelding (plate-preview-image.tsx), zodat beide er
   // hetzelfde uitzien.
   const numberSegments = splitHouseNumberSegments(numberText);
-  const numberNode = (
+  // Oren-vormen (4-12-2026, Oud Hollands Klassiek 2.2): het huisnummer staat
+  // als ÉÉN gewone tekst in het font, precies zoals ingevoerd ("25a", "25A",
+  // "007b"). De letters zitten in het font zelf al kleiner en verhoogd, dus
+  // hier geen aparte verkleining of verschuiving. fontKerning "normal": de
+  // kerning uit het font zorgt dat bij "25a" de 2 en 5 dichter bij elkaar
+  // staan en de a meer ruimte krijgt; een losse "25" blijft gelijk.
+  const numberNode = earsShape ? (
+    <span
+      key="number"
+      className="leading-none"
+      data-testid="ears-number"
+      style={{
+        fontFamily: numberFontFamily,
+        fontSize: `${numberFontSize}px`,
+        fontWeight: EARS_NUMBER_FONT_WEIGHT,
+        fontKerning: "normal",
+        fontVariantLigatures: "none",
+        // Zelfde opbouw als vóór 2.2 (flex + één binnen-span), zodat een
+        // losse "25" exact gelijk blijft.
+        whiteSpace: "pre",
+        display: "flex",
+        alignItems: "baseline",
+        ...(earsStretch > 1
+          ? { transform: `scaleY(${earsStretch})`, transformOrigin: EARS_STRETCH_ORIGIN }
+          : {}),
+      }}
+    >
+      <span>{numberText}</span>
+    </span>
+  ) : (
     <span
       key="number"
       className="leading-none"
       style={{
         fontFamily: numberFontFamily,
         fontSize: `${numberFontSize}px`,
-        fontWeight: earsShape
-          ? EARS_NUMBER_FONT_WEIGHT
-          : FONT_WEIGHT_BY_ID[numberFont?.id ?? ""] ?? DEFAULT_FONT_WEIGHT,
+        fontWeight: FONT_WEIGHT_BY_ID[numberFont?.id ?? ""] ?? DEFAULT_FONT_WEIGHT,
         whiteSpace: "nowrap",
         display: "flex",
-        // Oren-vormen: letters op de basislijn + vaste verschuiving omhoog
-        // (EARS_LETTER_RAISE_EM), zie plate-visual.ts — browser-onafhankelijk.
-        alignItems: earsShape ? "baseline" : "flex-start",
-        ...(earsShape && earsStretch > 1
-          ? { transform: `scaleY(${earsStretch})`, transformOrigin: EARS_STRETCH_ORIGIN }
-          : {}),
+        alignItems: "flex-start",
       }}
     >
       {numberSegments.map((segment, index) =>
         segment.isLetters ? (
-          <span
-            key={index}
-            style={{
-              // Oren-vormen: grotere letters (EARS_LETTER_RATIO, 2-12-2026).
-              fontSize: `${earsShape ? EARS_LETTER_RATIO : HOUSE_NUMBER_SUPERSCRIPT_RATIO}em`,
-              ...(earsShape
-                ? {
-                    fontFamily: EARS_LETTER_FONT_STACK,
-                    position: "relative" as const,
-                    top: `-${EARS_LETTER_RAISE_EM}em`,
-                  }
-                : {}),
-            }}
-          >
+          <span key={index} style={{ fontSize: `${HOUSE_NUMBER_SUPERSCRIPT_RATIO}em` }}>
             {segment.text}
           </span>
         ) : (
