@@ -9,6 +9,7 @@ import {
   colorSurchargeCentsFor,
   shapeHasPrice,
   totalCentsForQuantity,
+  shippingForQuantity,
 } from "@/lib/configuration/pricing";
 import { buildPriceLines, productPriceCents } from "@/lib/configuration/priceLines";
 import { productSizes, globalPricingOptions } from "@/config/product-options";
@@ -28,6 +29,8 @@ function pricing(model: "vast" | "inkoop"): PricingData {
       shippingCarrierName: "PostNL",
       shippingTierName: "Brievenbus",
       shippingCostCents: 495,
+      shippingStepUpTierName: "Pakket",
+      shippingStepUpCostCents: 795,
       sale:
         s.id === "nummer-105x105"
           ? { vlak: sale(6050, colorsB), gewelfd: sale(7300, { ...colorsB, black: 750, green: 1100 }) }
@@ -150,6 +153,27 @@ describe("nieuwe berekening (inkoop)", () => {
   it("aantallen: bordprijs × aantal + verzending één keer", () => {
     const p = calculatePrice(base, pricing("inkoop"))!;
     expect(totalCentsForQuantity(p, 3)).toBe((6050 + 625) * 3 + 495);
+  });
+
+  it("verzending: 1 t/m 3 borden gekoppelde staffel, vanaf 4 één staffel hoger", () => {
+    const p = calculatePrice(base, pricing("inkoop"))!;
+    expect(shippingForQuantity(p, 1)).toMatchObject({ tierName: "Brievenbus", costCents: 495, steppedUp: false });
+    expect(shippingForQuantity(p, 3)).toMatchObject({ tierName: "Brievenbus", costCents: 495, steppedUp: false });
+    expect(shippingForQuantity(p, 4)).toMatchObject({ tierName: "Pakket", costCents: 795, steppedUp: true });
+    expect(totalCentsForQuantity(p, 4)).toBe((6050 + 625) * 4 + 795);
+    expect(totalCentsForQuantity(p, 10)).toBe((6050 + 625) * 10 + 795);
+  });
+
+  it("verzending: geen hogere staffel → gekoppelde staffel blijft gelden", () => {
+    const data = pricing("inkoop");
+    data.productSizes = data.productSizes.map((s) => ({
+      ...s,
+      shippingStepUpTierName: null,
+      shippingStepUpCostCents: null,
+    }));
+    const p = calculatePrice(base, data)!;
+    expect(shippingForQuantity(p, 5)).toMatchObject({ tierName: "Brievenbus", costCents: 495, steppedUp: false });
+    expect(totalCentsForQuantity(p, 5)).toBe((6050 + 625) * 5 + 495);
   });
 
   it("prijsopbouw-regels tellen op tot de productprijs", () => {

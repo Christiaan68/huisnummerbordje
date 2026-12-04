@@ -89,6 +89,11 @@ export interface ProductSize {
   shippingCarrierName?: string | null;
   shippingTierName?: string | null;
   shippingCostCents?: number | null;
+  // Eén staffel hoger (4-12-2026): de eerstvolgende staffel van dezelfde
+  // vervoerder, geldt bij meer dan SHIPPING_STEP_UP_ABOVE_QUANTITY borden
+  // (zie lib/configuration/pricing.ts). `null` = er is geen hogere staffel.
+  shippingStepUpTierName?: string | null;
+  shippingStepUpCostCents?: number | null;
   // Nieuwe prijsberekening (toegevoegd 25-11-2026, verbouwing
   // prijsstructuur): per uitvoering de afgeronde bordprijs en de
   // kleurmeerprijs per kleur-id, in centen incl. btw — kant-en-klaar

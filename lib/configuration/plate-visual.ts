@@ -907,17 +907,13 @@ export function getEarsGeometry(
 // gebruikt en staat al globaal beschikbaar (app/layout.tsx); Georgia/serif
 // blijven als terugval voor het geval die variabele onverhoopt ontbreekt.
 //
-// 2-12-2026 (op verzoek van Christiaan): de CIJFERS op deze 3 vormen staan
-// nu in "Oud Hollands Klassiek 2.0" (var(--font-oud-hollands-klassiek), zie
-// app/layout.tsx). Dat lettertype geldt alleen voor 0-9 (unicode-
-// range), dus letters in bv. "25A" vallen vanzelf terug op Bodoni Moda en
-// houden hun bestaande weergave. Deze CSS-stack geldt voor de live preview
-// (ProductPreview.tsx); de e-mailafbeelding (lib/email/plate-preview-
-// image.tsx) laadt hetzelfde lettertype sinds 2-12-2026 apart (.ttf).
-// 4-12-2026: de live preview gebruikt nu "Oud Hollands Klassiek 2.2" voor
-// het hele huisnummer, ook de letters (zie measureEars22NumberWidthEm). De
-// EARS_LETTER_*-waarden hieronder gelden alleen nog voor de
-// e-mailafbeelding (2.0).
+// Sinds 4-12-2026 (op verzoek van Christiaan; eerder 2.0 voor alleen de
+// cijfers): het hele huisnummer op deze 3 vormen staat in "Oud Hollands
+// Klassiek 2.2" (var(--font-oud-hollands-klassiek), zie app/layout.tsx),
+// cijfers én letters; de letters zitten in het font al kleiner en
+// verhoogd. Deze CSS-stack geldt voor de live preview (ProductPreview.tsx);
+// de e-mailafbeelding tekent hetzelfde font als contouren (zie
+// lib/email/oud-hollands-klassiek-22-glyphs.ts).
 export const EARS_NUMBER_FONT_STACK =
   "var(--font-oud-hollands-klassiek), var(--font-bodoni), Georgia, serif";
 export const EARS_NUMBER_FONT_WEIGHT = 700;
@@ -1122,16 +1118,11 @@ export function measureTextWidthEm(
   return width;
 }
 
-// Breedte (in em) van het huisnummer op de 3 "oren"-vormen in de LIVE
-// PREVIEW (2-12-2026). De cijfers staan daar in "Oud Hollands Klassiek
-// 2.0" (zie EARS_NUMBER_FONT_STACK), die veel smaller is dan Bodoni; met de
-// vaste Bodoni-verhouding ("ears-fixed-serif" in text-fit.ts) werd het
-// nummer daardoor onnodig klein. Cijferbreedtes hieronder zijn de echte
-// tekenbreedtes uit het fontbestand (app/fonts/OudHollandsKlassiek2-
-// Regular.woff2, in 1/1000 em). Letters/andere tekens worden nog steeds in
-// Bodoni getoond (als superscript), dus die tellen met de gemeten Bodoni-
-// breedtes mee. Gebruikt door de live preview én (sinds 2-12-2026) de
-// e-mailafbeelding.
+// Cijferbreedtes (in em) van "Oud Hollands Klassiek" (2.0 en 2.2 zijn voor
+// de cijfers gelijk), uit het fontbestand. Oud Hollands Klassiek is veel
+// smaller dan Bodoni; met de vaste Bodoni-verhouding ("ears-fixed-serif" in
+// text-fit.ts) werd het nummer onnodig klein. Zie
+// measureEars22NumberWidthEm hieronder.
 const EARS_DIGIT_WIDTHS: Record<string, number> = {
   "0": 0.437, "1": 0.29, "2": 0.413, "3": 0.428, "4": 0.447,
   "5": 0.442, "6": 0.399, "7": 0.427, "8": 0.441, "9": 0.398,
@@ -1139,21 +1130,6 @@ const EARS_DIGIT_WIDTHS: Record<string, number> = {
 // Kleine veiligheidsmarge tegen renderverschillen tussen browsers (zelfde
 // gedachte als de 4% bij CHAR_WIDTH_RATIO_BY_FONT in text-fit.ts).
 const EARS_WIDTH_SAFETY = 1.04;
-// Grootte van letters achter het huisnummer (bv. de "A" in "25A") op de 3
-// "oren"-vormen, t.o.v. de cijfergrootte — 2-12-2026 op verzoek van
-// Christiaan ("de letters mogen groter") groter dan de algemene
-// HOUSE_NUMBER_SUPERSCRIPT_RATIO (0.62). Live preview én e-mailafbeelding;
-// de borden zonder oren houden 0.62.
-export const EARS_LETTER_RATIO = 0.8;
-// Plaatsing van die letters (2-12-2026, na een test in Safari): de letter
-// staat op dezelfde basislijn als de cijfers (alignItems "baseline") en wordt
-// daarna precies zo ver omhoog geschoven dat de bovenkant van de letter
-// gelijk ligt met de bovenkant van de cijfers. Zo hangt de plaatsing niet
-// meer af van hoe een browser (of de e-mailrenderer) de regelhoogte van twee
-// verschillende lettertypes berekent — dat verschilde tussen Chrome, Safari
-// en de e-mailafbeelding. Letters staan expliciet in Bodoni Moda.
-// Cijferhoogte Oud Hollands Klassiek: 0,74 em; hoofdletterhoogte Bodoni
-// Moda: ±0,764 em (gemeten uit de fontbestanden).
 // Langgerekt huisnummer op de oren-vormen (2-12-2026, op verzoek van
 // Christiaan): is het nummer door de BREEDTE beperkt (bv. "25A", "1234"),
 // dan blijft er boven en onder ruimte over. Het hele nummer wordt dan
@@ -1172,30 +1148,9 @@ export function earsStretchFactor(widthLimitedSizeMm: number, heightLimitedSizeM
 // Uitrekken vanuit het midden van de cijfers (niet het midden van de
 // regelhoogte): de cijfers lopen van 0,08 tot 0,82 em, midden ±45%.
 export const EARS_STRETCH_ORIGIN = "50% 45%";
-export const EARS_LETTER_FONT_STACK = "var(--font-bodoni), Georgia, serif";
 export const EARS_DIGIT_HEIGHT_EM = 0.74;
-const BODONI_CAP_HEIGHT_EM = 0.764;
-/** Verschuiving omhoog van de letter, in em van de LETTERgrootte. */
-export const EARS_LETTER_RAISE_EM =
-  (EARS_DIGIT_HEIGHT_EM - EARS_LETTER_RATIO * BODONI_CAP_HEIGHT_EM) / EARS_LETTER_RATIO;
-export function measureEarsNumberWidthEm(text: string): number {
-  const bodoniBox = FONT_BOX_BY_ID.bodoni;
-  const bodoniMap = widthMapFor("bodoni");
-  let width = bodoniBox.overhang;
-  for (const seg of splitHouseNumberSegments(text)) {
-    for (const ch of seg.text) {
-      const digit = EARS_DIGIT_WIDTHS[ch];
-      width +=
-        digit !== undefined
-          ? digit
-          : charWidth(bodoniBox, ch, bodoniMap) *
-            (seg.isLetters ? EARS_LETTER_RATIO : 1);
-    }
-  }
-  return width * EARS_WIDTH_SAFETY;
-}
 
-// Live preview van de 3 "oren"-vormen sinds 4-12-2026: het hele huisnummer
+// Live preview én e-mailafbeelding van de 3 "oren"-vormen sinds 4-12-2026: het hele huisnummer
 // (cijfers én letters) staat in "Oud Hollands Klassiek 2.2" (zie
 // app/layout.tsx). De letters zitten in het font al kleiner en verhoogd,
 // dus géén aparte verkleining/verschuiving meer in de preview. Breedtes
@@ -1203,8 +1158,7 @@ export function measureEarsNumberWidthEm(text: string): number {
 // cijfers zijn gelijk aan 2.0 (EARS_DIGIT_WIDTHS). Kerning tussen cijfers
 // telt — net als vóór 2.2 — niet mee, zodat een losse "25" exact even groot
 // blijft. Na een cijfer krijgt een letter in het font extra ruimte (±0,06
-// em); die telt wel mee (EARS22_DIGIT_TO_LETTER_GAP, ruim genomen). De
-// bestelmail-afbeelding gebruikt nog measureEarsNumberWidthEm (2.0).
+// em); die telt wel mee (EARS22_DIGIT_TO_LETTER_GAP, ruim genomen).
 const EARS22_LETTER_WIDTHS: Record<string, number> = {
   A: 0.292, B: 0.262, C: 0.22, D: 0.26, E: 0.26, F: 0.256, G: 0.262, H: 0.289, I: 0.152,
   J: 0.211, K: 0.297, L: 0.254, M: 0.345, N: 0.286, O: 0.238, P: 0.257, Q: 0.265, R: 0.3,

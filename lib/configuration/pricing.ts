@@ -59,6 +59,12 @@ export interface PriceBreakdown {
   shippingCarrierName: string | null;
   shippingTierName: string | null;
   shippingCostCents: number;
+  // Eén staffel hoger (4-12-2026): geldt bij meer dan
+  // SHIPPING_STEP_UP_ABOVE_QUANTITY borden, zie shippingForQuantity().
+  // `null` = geen hogere staffel bij deze vervoerder.
+  shippingStepUpTierName: string | null;
+  shippingStepUpCostCents: number | null;
+  // Totaal voor 1 stuk, incl. de gewone verzendkosten.
   totalCents: number;
 }
 
@@ -206,6 +212,9 @@ export function calculatePrice(
     shippingCarrierName: size.shippingCarrierName ?? null,
     shippingTierName: size.shippingTierName ?? null,
     shippingCostCents,
+    shippingStepUpTierName: size.shippingStepUpTierName ?? null,
+    shippingStepUpCostCents:
+      size.shippingStepUpCostCents === undefined ? null : size.shippingStepUpCostCents,
     totalCents,
   };
 }
@@ -225,9 +234,47 @@ export function formatPriceCents(cents: number): string {
  */
 export const MAX_QUANTITY = 10;
 
+/**
+ * Verzendkosten per aantal (4-12-2026, op verzoek van Christiaan): bij meer
+ * dan SHIPPING_STEP_UP_ABOVE_QUANTITY borden gaan de verzendkosten één
+ * staffel omhoog — de eerstvolgende staffel van dezelfde vervoerder, in de
+ * volgorde van "Vervoerders en verzendkosten" in de beheertool (bv.
+ * Brievenbuspost → Pakket). Geldt voor alle vormen en alle staffels. Is er
+ * geen hogere staffel (de gekoppelde staffel is al de hoogste), dan blijft
+ * de gekoppelde staffel gelden. Gebruikt door de configurator, de
+ * prijscontrole bij betalen (create-payment) en daarmee ook het opgeslagen
+ * order en de mails.
+ */
+export const SHIPPING_STEP_UP_ABOVE_QUANTITY = 3;
+
+export function clampQuantity(quantity: number): number {
+  return Math.min(Math.max(Math.floor(quantity) || 1, 1), MAX_QUANTITY);
+}
+
+export function shippingForQuantity(
+  price: PriceBreakdown,
+  quantity: number
+): { carrierName: string | null; tierName: string | null; costCents: number; steppedUp: boolean } {
+  const q = clampQuantity(quantity);
+  if (q > SHIPPING_STEP_UP_ABOVE_QUANTITY && price.shippingStepUpCostCents != null) {
+    return {
+      carrierName: price.shippingCarrierName,
+      tierName: price.shippingStepUpTierName,
+      costCents: price.shippingStepUpCostCents,
+      steppedUp: true,
+    };
+  }
+  return {
+    carrierName: price.shippingCarrierName,
+    tierName: price.shippingTierName,
+    costCents: price.shippingCostCents,
+    steppedUp: false,
+  };
+}
+
 export function totalCentsForQuantity(price: PriceBreakdown, quantity: number): number {
-  const q = Math.min(Math.max(Math.floor(quantity) || 1, 1), MAX_QUANTITY);
-  return (price.totalCents - price.shippingCostCents) * q + price.shippingCostCents;
+  const q = clampQuantity(quantity);
+  return (price.totalCents - price.shippingCostCents) * q + shippingForQuantity(price, q).costCents;
 }
 
 /**

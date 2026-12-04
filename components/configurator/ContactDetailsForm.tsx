@@ -14,6 +14,8 @@ import {
   calculatePrice,
   formatPriceCents,
   totalCentsForQuantity,
+  shippingForQuantity,
+  SHIPPING_STEP_UP_ABOVE_QUANTITY,
   MAX_QUANTITY,
 } from "@/lib/configuration/pricing";
 
@@ -444,7 +446,14 @@ export function ContactDetailsForm({
             {quantityIsValid && unitPrice
               ? `Totaal voor ${quantityNumber} ${quantityNumber === 1 ? "stuk" : "stuks"}: ${formatPriceCents(
                   totalCentsForQuantity(unitPrice, quantityNumber)
-                )} (verzendkosten ${formatPriceCents(unitPrice.shippingCostCents)} één keer).`
+                )} (verzendkosten ${formatPriceCents(
+                  shippingForQuantity(unitPrice, quantityNumber).costCents
+                )} één keer${
+                  // 4-12-2026: bij meer dan 3 stuks één verzendstaffel hoger.
+                  shippingForQuantity(unitPrice, quantityNumber).steppedUp
+                    ? `, bij meer dan ${SHIPPING_STEP_UP_ABOVE_QUANTITY} stuks`
+                    : ""
+                }).`
               : `1 tot en met ${MAX_QUANTITY} stuks.`}
           </p>
         )}

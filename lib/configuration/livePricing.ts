@@ -98,6 +98,10 @@ interface PrijstoolProduct {
   shippingCarrierName?: string | null;
   shippingTierName?: string | null;
   shippingCostCents?: number | null;
+  // Eén staffel hoger bij meer dan 3 borden (4-12-2026), zie
+  // ProductSize.shippingStepUpCostCents. Ontbreekt bij een oudere prijstool.
+  shippingStepUpTierName?: string | null;
+  shippingStepUpCostCents?: number | null;
   // Nieuwe berekening (25-11-2026), zie ProductSize.sale.
   sale?: {
     vlak: SaleFinishPrices | null;
@@ -291,6 +295,8 @@ export async function getLivePricingData(): Promise<LivePricingData> {
         shippingCarrierName: live.shippingCarrierName ?? null,
         shippingTierName: live.shippingTierName ?? null,
         shippingCostCents: live.shippingCostCents ?? null,
+        shippingStepUpTierName: live.shippingStepUpTierName ?? null,
+        shippingStepUpCostCents: live.shippingStepUpCostCents ?? null,
         sale: live.sale ?? null,
       };
     });

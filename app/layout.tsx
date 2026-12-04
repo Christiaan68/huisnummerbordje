@@ -128,8 +128,8 @@ const pinyonScript = Pinyon_Script({
 // cijfers (typ gewoon "25a"). De cijfers zijn gelijk aan 2.0. Kerning staat
 // aan op het bord (fontKerning "normal" in ProductPreview.tsx): daardoor
 // komen bij "25a" de 2 en 5 dichter bij elkaar, een losse "25" blijft gelijk.
-// De bestelmail-afbeelding gebruikt nog 2.0 (aparte .ttf in
-// lib/email/fonts-oud-hollands-klassiek.ts) en is bewust niet gewijzigd.
+// De e-mailafbeelding tekent hetzelfde font als contouren (zie
+// lib/email/oud-hollands-klassiek-22-glyphs.ts).
 // weight "100 900": het bestand heeft alleen Regular, maar de preview tekent
 // de oren-cijfers op gewicht 700 — met dit bereik gebruikt de browser het
 // bestand zoals het is, zonder nagemaakte (synthetische) vette versie.
