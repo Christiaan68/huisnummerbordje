@@ -204,7 +204,12 @@ export async function sendOrderEmails(
     line2FontId: input.line2FontId,
   });
 
-  const PREVIEW_IMAGE_CID = "bordje-voorbeeld";
+  // Unieke naam per mail (5-12-2026): met een vaste naam ("bordje-
+  // voorbeeld") toonden mailprogramma's (o.a. iPhone Mail/Gmail) soms het
+  // plaatje van een EERDERE bestelling, omdat ze het onder die naam hadden
+  // onthouden. Bestelnummer + tijdstip maakt de naam altijd uniek.
+  const previewImageKey = `${input.orderId}-${Date.now()}`;
+  const PREVIEW_IMAGE_CID = `bordje-voorbeeld-${previewImageKey}`;
   let previewImageBuffer: Buffer | null = null;
   try {
     previewImageBuffer = await renderPlatePreviewPng({
@@ -248,7 +253,7 @@ export async function sendOrderEmails(
     ? [
         {
           content: previewImageBuffer,
-          filename: "voorbeeld-huisnummerbord.png",
+          filename: `voorbeeld-huisnummerbord-${previewImageKey}.png`,
           inlineContentId: PREVIEW_IMAGE_CID,
         },
       ]
