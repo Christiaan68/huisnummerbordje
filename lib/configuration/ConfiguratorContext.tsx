@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useReducer, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import {
   emptyConfiguratorSelection,
   type ConfiguratorSelection,
@@ -183,6 +183,13 @@ export const CONFIGURATOR_STORAGE_KEY = "configurator-keuzes-v1";
 interface ConfiguratorContextValue {
   selection: ConfiguratorSelection;
   dispatch: React.Dispatch<Action>;
+  // Het aantal dat de klant in het contactformulier invult (8-12-2026).
+  // Bewust los van "selection": het is geen bordkeuze en wordt dus niet
+  // bewaard of gewist met de configuratie. Standaard 1 (= prijs per stuk).
+  // De voorbeeldkaart en het overzicht gebruiken dit om het totaal bij dat
+  // aantal te tonen.
+  quantity: number;
+  setQuantity: (quantity: number) => void;
 }
 
 const ConfiguratorContext = createContext<ConfiguratorContextValue | null>(
@@ -191,6 +198,7 @@ const ConfiguratorContext = createContext<ConfiguratorContextValue | null>(
 
 export function ConfiguratorProvider({ children }: { children: ReactNode }) {
   const [selection, dispatch] = useReducer(reducer, emptyConfiguratorSelection);
+  const [quantity, setQuantity] = useState(1);
 
   // B1 (testrapport 22-11-2026): keuzes bewaren in de browser (sessionStorage,
   // alleen dit tabblad), zodat verversen of wisselen van app op mobiel de
@@ -220,7 +228,7 @@ export function ConfiguratorProvider({ children }: { children: ReactNode }) {
   }, [selection]);
 
   return (
-    <ConfiguratorContext.Provider value={{ selection, dispatch }}>
+    <ConfiguratorContext.Provider value={{ selection, dispatch, quantity, setQuantity }}>
       {children}
     </ConfiguratorContext.Provider>
   );
