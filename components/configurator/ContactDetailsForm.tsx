@@ -103,7 +103,7 @@ export function ContactDetailsForm({
   // bordprijs × aantal, verzendkosten één keer. Zelfde berekening als de
   // server (app/api/create-payment/route.ts), zodat het bedrag hier gelijk
   // is aan het bedrag bij Mollie.
-  const { selection } = useConfigurator();
+  const { selection, setQuantity } = useConfigurator();
   const pricingData = usePricingData();
   const unitPrice = calculatePrice(selection, pricingData);
   const quantityNumber = Number(watchedValues.quantity);
@@ -111,6 +111,13 @@ export function ContactDetailsForm({
     /^[0-9]+$/.test(watchedValues.quantity ?? "") &&
     quantityNumber >= 1 &&
     quantityNumber <= MAX_QUANTITY;
+  // Aantal doorgeven aan de voorbeeldkaart en het overzicht (8-12-2026), zodat
+  // het totaal daar meegaat met het ingevulde aantal. Ongeldig/leeg = 1.
+  const quantityForSummary = quantityIsValid ? quantityNumber : 1;
+  useEffect(() => {
+    setQuantity(quantityForSummary);
+    return () => setQuantity(1);
+  }, [quantityForSummary, setQuantity]);
   const isFormComplete = contactDetailsSchema.safeParse(watchedValues).success;
   const canSubmit = isFormComplete && agreed && understandsHandmade;
 

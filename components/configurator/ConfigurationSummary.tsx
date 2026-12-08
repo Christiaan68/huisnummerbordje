@@ -10,7 +10,13 @@ import {
   productFonts,
 } from "@/config/product-options";
 import { getEarsColorOptions, isEarsShape } from "@/lib/configuration/shape-helpers";
-import { calculatePrice, formatPriceCents } from "@/lib/configuration/pricing";
+import {
+  calculatePrice,
+  formatPriceCents,
+  shippingForQuantity,
+  totalCentsForQuantity,
+  type PriceBreakdown,
+} from "@/lib/configuration/pricing";
 import { buildOrderLabel } from "@/lib/configuration/orderLabel";
 import { colorWithRal } from "@/lib/configuration/colorWithRal";
 
@@ -49,8 +55,30 @@ function DeliveryNote() {
   );
 }
 
+// Verzending en totaal bij het ingevulde aantal (8-12-2026): verzendkosten één
+// keer per bestelling, bij meer dan 3 stuks de volgende staffel. Bij aantal 1
+// is dit gelijk aan de prijs per stuk.
+function ShippingAndTotalRows({ price, quantity }: { price: PriceBreakdown | null; quantity: number }) {
+  if (!price) {
+    return <Row label="Totaalprijs (incl. btw)" value="Prijs op aanvraag" />;
+  }
+  const shipping = shippingForQuantity(price, quantity);
+  return (
+    <>
+      <Row
+        label={shipping.carrierName ? `Verzending (${shipping.carrierName})` : "Verzending"}
+        value={formatPriceCents(shipping.costCents)}
+      />
+      <Row
+        label={quantity > 1 ? `Totaalprijs (incl. btw, ${quantity} stuks)` : "Totaalprijs (incl. btw)"}
+        value={formatPriceCents(totalCentsForQuantity(price, quantity))}
+      />
+    </>
+  );
+}
+
 export function ConfigurationSummary() {
-  const { selection } = useConfigurator();
+  const { selection, quantity } = useConfigurator();
   const pricingData = usePricingData();
 
   const shape = productShapes.find((s) => s.id === selection.shapeId);
@@ -79,16 +107,7 @@ export function ConfigurationSummary() {
         <Row label="Huisnummer" value={selection.customText || "—"} />
         {orderLabel && <Row label="Volgorde" value={orderLabel} />}
         {price && <PriceLineRows lines={buildPriceLines(price, true)} total={productPriceCents(price)} />}
-        {price && (
-          <Row
-            label={price.shippingCarrierName ? `Verzending (${price.shippingCarrierName})` : "Verzending"}
-            value={formatPriceCents(price.shippingCostCents)}
-          />
-        )}
-        <Row
-          label="Totaalprijs (incl. btw)"
-          value={price ? formatPriceCents(price.totalCents) : "Prijs op aanvraag"}
-        />
+        <ShippingAndTotalRows price={price} quantity={quantity} />
       </dl>
       <DeliveryNote />
       </>
@@ -146,16 +165,7 @@ export function ConfigurationSummary() {
         }
       />
       {price && <PriceLineRows lines={buildPriceLines(price, false)} total={productPriceCents(price)} />}
-      {price && (
-        <Row
-          label={price.shippingCarrierName ? `Verzending (${price.shippingCarrierName})` : "Verzending"}
-          value={formatPriceCents(price.shippingCostCents)}
-        />
-      )}
-      <Row
-        label="Totaalprijs (incl. btw)"
-        value={price ? formatPriceCents(price.totalCents) : "Prijs op aanvraag"}
-      />
+      <ShippingAndTotalRows price={price} quantity={quantity} />
     </dl>
     <DeliveryNote />
     </>

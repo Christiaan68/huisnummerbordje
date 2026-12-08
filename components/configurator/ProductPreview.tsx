@@ -13,7 +13,12 @@ import {
 import { isEarsShape, getEarsColorOptions } from "@/lib/configuration/shape-helpers";
 import { colorWithRal } from "@/lib/configuration/colorWithRal";
 import { computeAutoFit, visualCharCount } from "@/lib/configuration/text-fit";
-import { calculatePrice, formatPriceCents } from "@/lib/configuration/pricing";
+import {
+  calculatePrice,
+  formatPriceCents,
+  shippingForQuantity,
+  totalCentsForQuantity,
+} from "@/lib/configuration/pricing";
 import { buildPriceLines, productPriceCents } from "@/lib/configuration/priceLines";
 import {
   DEFAULT_OVAL_RATIO,
@@ -47,7 +52,7 @@ import {
 const PREVIEW_WIDTH_PX = 260;
 
 export function ProductPreview() {
-  const { selection } = useConfigurator();
+  const { selection, quantity } = useConfigurator();
   const { override } = useFontPreview();
   const pricingData = usePricingData();
   const plateRef = useRef<HTMLDivElement>(null);
@@ -906,7 +911,7 @@ export function ProductPreview() {
 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-sm border border-border/60 bg-card px-3 py-3 lg:px-4">
           <span className="text-xs uppercase tracking-widest text-muted-foreground">
-            Totaalprijs
+            {quantity > 1 ? `Totaal (${quantity} stuks)` : "Totaalprijs"}
           </span>
           {/* 8-10-2026, op verzoek van Christiaan: "Prijs op aanvraag"
               (in plaats van een streepje) zodra het gekozen bordje echt
@@ -924,7 +929,7 @@ export function ProductPreview() {
             }
           >
             {price
-              ? formatPriceCents(price.totalCents)
+              ? formatPriceCents(totalCentsForQuantity(price, quantity))
               : shape && size && (!shape.hasFinishChoice || selection.finish)
                 ? "Prijs op aanvraag"
                 : "—"}
@@ -934,8 +939,10 @@ export function ProductPreview() {
             in de totaalprijs zitten. */}
         {price && (
           <p className="mt-1 text-center text-xs text-muted-foreground">
-            incl. btw en {formatPriceCents(price.shippingCostCents)} verzending
-            {price.shippingCarrierName ? ` (${price.shippingCarrierName})` : ""}
+            incl. btw en {formatPriceCents(shippingForQuantity(price, quantity).costCents)} verzending
+            {shippingForQuantity(price, quantity).carrierName
+              ? ` (${shippingForQuantity(price, quantity).carrierName})`
+              : ""}
           </p>
         )}
 
