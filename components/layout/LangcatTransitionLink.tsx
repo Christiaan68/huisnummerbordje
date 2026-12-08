@@ -19,7 +19,7 @@ import { createPortal } from "react-dom";
 // gebruiken op de 2 plekken waar dit component nu gebruikt wordt
 // (components/layout/Footer.tsx en app/contact/page.tsx), en dit bestand
 // laten staan (ongebruikte code, geen risico) of verwijderen.
-const LANGCAT_URL = "https://www.langcat.nl/";
+const LANGCAT_URL = "https://www.langcat.nl/emaille-huisnummerborden/";
 const LANGCAT_LOGO_SRC = "/images/langcat-logo.jpg";
 
 // Kleuren van de eigen sfeer (donkere webshop-achtergrond, zie
