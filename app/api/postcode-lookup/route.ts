@@ -106,7 +106,7 @@ export async function GET(request: Request) {
         signal: controller.signal,
         headers: {
           Accept: "application/json",
-          "User-Agent": "huisnummerbordjes-webshop (contact via christiaan@tenhaaken.nl)",
+          "User-Agent": "huisnummerbordjes-webshop (contact via info@langcat.nl)",
         },
       });
     } finally {
