@@ -9,15 +9,7 @@ import { contactDetailsSchema, type ContactDetails } from "@/lib/validation/cont
 import { PaymentMethodIcons } from "@/components/layout/PaymentMethodIcons";
 import { cn } from "@/lib/utils";
 import { useConfigurator } from "@/lib/configuration/ConfiguratorContext";
-import { usePricingData } from "@/lib/configuration/PricingDataContext";
-import {
-  calculatePrice,
-  formatPriceCents,
-  totalCentsForQuantity,
-  shippingForQuantity,
-  SHIPPING_STEP_UP_ABOVE_QUANTITY,
-  MAX_QUANTITY,
-} from "@/lib/configuration/pricing";
+import { MAX_QUANTITY } from "@/lib/configuration/pricing";
 
 // Nederlandse postcode: 4 cijfers (niet beginnend met 0) + 2 letters, met of
 // zonder spatie/hoofdletters — zelfde formaat als contactDetailsSchema
@@ -99,13 +91,9 @@ export function ContactDetailsForm({
   const emailSuggestion = suggestEmailCorrection(watchedValues.email ?? "");
   const quantityField = register("quantity");
 
-  // Totaal voor het gekozen aantal (besluit A1, testrapport 22-11-2026):
-  // bordprijs × aantal, verzendkosten één keer. Zelfde berekening als de
-  // server (app/api/create-payment/route.ts), zodat het bedrag hier gelijk
-  // is aan het bedrag bij Mollie.
-  const { selection, setQuantity } = useConfigurator();
-  const pricingData = usePricingData();
-  const unitPrice = calculatePrice(selection, pricingData);
+  // Het totaal bij het gekozen aantal staat rechts bij de preview (zelfde
+  // berekening als de server, app/api/create-payment/route.ts).
+  const { setQuantity } = useConfigurator();
   const quantityNumber = Number(watchedValues.quantity);
   const quantityIsValid =
     /^[0-9]+$/.test(watchedValues.quantity ?? "") &&
@@ -446,23 +434,11 @@ export function ContactDetailsForm({
         {errors.quantity && (
           <p className="mt-1 text-sm text-destructive">{errors.quantity.message}</p>
         )}
-        {!errors.quantity && (
-          // Op tablet/desktop op één regel, ook als die iets breder is dan
-          // het formulier; op een telefoon mag hij gewoon doorlopen.
-          <p className="mt-1 text-sm text-muted-foreground sm:whitespace-nowrap">
-            {quantityIsValid && unitPrice
-              ? `Totaal voor ${quantityNumber} ${quantityNumber === 1 ? "stuk" : "stuks"}: ${formatPriceCents(
-                  totalCentsForQuantity(unitPrice, quantityNumber)
-                )} (verzendkosten ${formatPriceCents(
-                  shippingForQuantity(unitPrice, quantityNumber).costCents
-                )} één keer${
-                  // 4-12-2026: bij meer dan 3 stuks één verzendstaffel hoger.
-                  shippingForQuantity(unitPrice, quantityNumber).steppedUp
-                    ? `, bij meer dan ${SHIPPING_STEP_UP_ABOVE_QUANTITY} stuks`
-                    : ""
-                }).`
-              : `1 tot en met ${MAX_QUANTITY} stuks.`}
-          </p>
+        {/* 8-12-2026: de regel "Totaal voor N stuks…" is vervallen; het totaal en
+            de verzendkosten staan al rechts bij de preview. Alleen de
+            toegestane range blijft staan zolang er geen geldig aantal is. */}
+        {!errors.quantity && !quantityIsValid && (
+          <p className="mt-1 text-sm text-muted-foreground">1 tot en met {MAX_QUANTITY} stuks.</p>
         )}
       </div>
 
