@@ -13,7 +13,7 @@ export function ShopStatusBanner({ status }: { status: EffectiveShopStatus }) {
       role="status"
       className="relative z-30 bg-primary px-6 py-3 text-center text-sm text-primary-foreground"
     >
-      <p className="mx-auto max-w-4xl">{status.message}</p>
+      <p className="mx-auto max-w-6xl text-balance">{status.message}</p>
     </div>
   );
 }
