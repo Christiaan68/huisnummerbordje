@@ -65,12 +65,13 @@ export async function POST(request: Request) {
     PAYMENT_STATUS_LABELS[order.payment_status] ?? order.payment_status;
 
   // Terugvaladres als er in de prijstool nog niets is ingesteld onder
-  // "Vraag betaalprobleem naar": op uitdrukkelijk verzoek van Christiaan
-  // letterlijk zijn eigen adres, ongeacht wat ADMIN_EMAIL toevallig is —
-  // zie lib/email-settings.js in de prijstool voor de instelling zelf.
+  // "Vraag betaalprobleem naar" (gewijzigd 8-12-2026, op verzoek van
+  // Christiaan: tenhaaken.nl verdwijnt, het terugvaladres is nu
+  // info@langcat.nl) — zie lib/email-settings.js in de prijstool voor de
+  // instelling zelf.
   const adminEmail = await getNotificationEmail(
     "payment_issue_notification",
-    "christiaan@tenhaaken.nl"
+    "info@langcat.nl"
   );
 
   // Gedeeld tussen de interne melding en de klantbevestiging hieronder.
