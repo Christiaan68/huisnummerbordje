@@ -19,7 +19,13 @@ import {
 // Meet-ID van de webshop-property in Google Analytics 4 (toegevoegd
 // 27-8-2026). Geen geheime sleutel — dit ID staat sowieso altijd
 // zichtbaar in de paginabroncode, zie ook claude/project-tijdlijn.md.
-const GA_MEASUREMENT_ID = "G-2NLDPWQQ92";
+//
+// Gescheiden meten (9-12-2026): alleen het echte domein telt mee in de
+// echte cijfers. Alle andere adressen (testomgeving, vercel.app,
+// localhost) sturen naar de oude stream.
+const GA_ID_LIVE = "G-5CJJ1B4LNL";
+const GA_ID_OVERIG = "G-2NLDPWQQ92";
+const LIVE_HOSTS = ["www.emaillehuisnummerbord.nl", "emaillehuisnummerbord.nl"];
 
 type ConsentStatus = "unset" | "set";
 
@@ -113,6 +119,14 @@ export function ConsentProvider({
   );
   const [isPreferencesOpen, setPreferencesOpen] = useState(false);
 
+  // Het adres is pas in de browser bekend, daarom in een useEffect.
+  const [gaId, setGaId] = useState<string | null>(null);
+  useEffect(() => {
+    setGaId(
+      LIVE_HOSTS.includes(window.location.hostname) ? GA_ID_LIVE : GA_ID_OVERIG
+    );
+  }, []);
+
   // Het "consent-default"-scriptje in app/layout.tsx geeft een reeds
   // bekende toestemming ook al meteen, synchroon, door aan gtag (zie de
   // toelichting daar). Deze useEffect is een extra, correcte doorgave
@@ -155,7 +169,7 @@ export function ConsentProvider({
           NA toestemming voor analytische cookies — daarvoor gaat er niets
           naar Google, ook geen cookieloze metingen. (Dit vervangt de
           eerdere aanpak "altijd laden, Consent Mode regelt het".) */}
-      {status === "set" && analytics && <GoogleAnalytics gaId={GA_MEASUREMENT_ID} />}
+      {status === "set" && analytics && gaId && <GoogleAnalytics gaId={gaId} />}
     </ConsentContext.Provider>
   );
 }
