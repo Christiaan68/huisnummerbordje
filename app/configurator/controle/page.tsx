@@ -258,7 +258,6 @@ export default function ControlePage() {
           className="mt-6 rounded-sm border border-primary/60 bg-card/80 px-4 py-3 text-sm text-foreground"
         >
           <p>{shopStatus.message}</p>
-          {orderingPaused && <p className="mt-1 font-medium">{pausedMessage}</p>}
         </div>
       )}
 
