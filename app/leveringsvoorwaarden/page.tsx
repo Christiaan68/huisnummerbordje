@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BackToTopButton } from "@/components/layout/BackToTopButton";
 import { companyInfo, siteContent } from "@/config/site-content";
+import { getExpectedDeliveryText } from "@/lib/shop-texts";
 
 export const metadata: Metadata = {
   title: "Leveringsvoorwaarden | Emaille Huisnummerborden",
@@ -17,7 +18,13 @@ export const metadata: Metadata = {
 // bedrijfsgegevens onderaan komen, waar de tekst dat toelaat, uit
 // config/site-content.ts (companyInfo) i.p.v. hardcoded, zodat ze in sync
 // blijven met de contactpagina.
-export default function LeveringsvoorwaardenPage() {
+// Artikel 5 lid 4 toont de verwachte levertijd uit de beheertool (menu
+// "Verwachte levertijd"), dezelfde zin als in de configurator, de
+// bestelbevestiging en de FAQ. Zelfde aanpak als app/faq/page.tsx.
+export const dynamic = "force-dynamic";
+
+export default async function LeveringsvoorwaardenPage() {
+  const expectedDeliveryText = await getExpectedDeliveryText();
   return (
     <div className="relative min-h-screen">
       <div
@@ -37,7 +44,7 @@ export default function LeveringsvoorwaardenPage() {
           Leveringsvoorwaarden
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Versie: november 2026
+          Versie: december 2026
         </p>
         <p className="mt-4 text-sm leading-relaxed text-foreground">
           Deze leveringsvoorwaarden zijn van toepassing op bestellingen via
@@ -185,15 +192,11 @@ export default function LeveringsvoorwaardenPage() {
               van de overeenkomst over de toepasselijke of verwachte
               levertermijn.
             </li>
+            <li>{expectedDeliveryText}</li>
             <li>
-              Tenzij een andere leveringstermijn is overeengekomen, wordt
-              de bestelling uiterlijk binnen 30 dagen na het sluiten van de
-              overeenkomst geleverd.
-            </li>
-            <li>
-              Indien levering binnen de overeengekomen termijn niet
-              mogelijk is, informeert verkoper de klant daarover zo
-              spoedig mogelijk.
+              Indien levering niet binnen de hierboven genoemde
+              levertermijn mogelijk is, informeert verkoper de klant
+              daarover zo spoedig mogelijk.
             </li>
             <li>
               Wanneer verkoper niet binnen de overeengekomen termijn
