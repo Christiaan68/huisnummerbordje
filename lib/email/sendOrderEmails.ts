@@ -356,7 +356,7 @@ export async function sendOrderEmails(
   let invoiceProblem: string | null = input.invoice ? null : input.invoiceError ?? "Geen factuurgegevens.";
   if (input.invoice) {
     try {
-      invoicePdf = generateInvoicePdf(input.invoice);
+      invoicePdf = await generateInvoicePdf(input.invoice);
     } catch (err) {
       invoiceProblem = `Factuur-pdf kon niet worden gemaakt: ${err instanceof Error ? err.message : String(err)}`;
       console.error(

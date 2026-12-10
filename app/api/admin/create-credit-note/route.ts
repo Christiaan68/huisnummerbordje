@@ -188,7 +188,7 @@ export async function POST(request: Request) {
   let emailSent = false;
   let emailError = "";
   try {
-    const pdf = generateCreditNotePdf({
+    const pdf = await generateCreditNotePdf({
       ...invoiceData,
       creditNote: { number: creditNoteNumber, date: creditNoteDate },
     });

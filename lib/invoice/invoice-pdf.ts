@@ -5,6 +5,7 @@ import {
   LANGCAT_LOGO_WIDTH,
   LANGCAT_LOGO_HEIGHT,
 } from "@/lib/invoice/langcat-logo";
+import { placeOnLetterhead } from "@/lib/invoice/letterhead";
 
 // Factuur als pdf (toegevoegd 10-12-2026, op verzoek van Christiaan). Wordt
 // als bijlage meegestuurd met de bevestigingsmail aan de klant (zie
@@ -12,6 +13,10 @@ import {
 // bevestigingsmail staat: de configuratie, de prijsopbouw, verzending, het
 // totaal, de btw die erin zit, en dat de factuur al betaald is. Het
 // bestelnummer staat erop als referentie van de klant.
+//
+// Factuur en creditnota staan sinds 10-12-2026 (avond) op het briefpapier
+// van Langcat Emaille (lib/invoice/letterhead.ts); de eigen opmaak met
+// bedrijfsgegevens en logo is er alleen nog als reserve.
 //
 // Btw = totaal incl. btw × tarief ÷ (100 + tarief), afgerond op centen —
 // precies dezelfde berekening als het btw-overzicht in de beheertool
@@ -90,14 +95,45 @@ export function creditNoteFilename(creditNoteNumber: string): string {
   return `creditnota-${creditNoteNumber}.pdf`;
 }
 
-/** Creditnota als pdf: de volledige factuur, met negatieve bedragen. */
-export function generateCreditNotePdf(
-  data: InvoiceData & { creditNote: { number: string; date: Date } }
-): Buffer {
-  return generateInvoicePdf(data);
+/**
+ * Factuur als pdf, op het briefpapier van Langcat Emaille (10-12-2026, op
+ * verzoek van Christiaan).
+ */
+export async function generateInvoicePdf(data: InvoiceData): Promise<Buffer> {
+  return onLetterheadOrPlain(data, `Factuur ${data.invoiceNumber}`);
 }
 
-export function generateInvoicePdf(data: InvoiceData): Buffer {
+/**
+ * Creditnota als pdf: de volledige factuur, met negatieve bedragen, op het
+ * briefpapier van Langcat Emaille (10-12-2026, op verzoek van Christiaan).
+ */
+export async function generateCreditNotePdf(
+  data: InvoiceData & { creditNote: { number: string; date: Date } }
+): Promise<Buffer> {
+  return onLetterheadOrPlain(data, `Creditnota ${data.creditNote.number}`);
+}
+
+// Lukt het briefpapier om wat voor reden ook niet, dan toch een geldige pdf
+// (de eigen opmaak met bedrijfsgegevens en logo), zodat de klant zijn
+// factuur of creditnota altijd krijgt. De fout staat in de Vercel-logs.
+async function onLetterheadOrPlain(data: InvoiceData, title: string): Promise<Buffer> {
+  try {
+    return await placeOnLetterhead(renderDocumentPdf(data, { letterhead: true }), title);
+  } catch (err) {
+    console.error(
+      `${title}: briefpapier mislukt, pdf zonder briefpapier gemaakt:`,
+      err instanceof Error ? err.message : err
+    );
+    return renderDocumentPdf(data, { letterhead: false });
+  }
+}
+
+// letterhead: true = de inhoud komt op het briefpapier. Dan geen eigen
+// bedrijfsgegevens rechtsboven en geen logo onderaan (die staan al op het
+// briefpapier), en de inhoud begint onder de kop van het briefpapier.
+// letterhead: false = de eigen opmaak (alleen nog als reserve, zie hierboven).
+function renderDocumentPdf(data: InvoiceData, options: { letterhead?: boolean } = {}): Buffer {
+  const letterhead = options.letterhead === true;
   const credit = data.creditNote ?? null;
   // Bij een creditnota staan alle bedragen negatief (op verzoek: de factuur
   // wordt volledig gecrediteerd).
@@ -113,29 +149,45 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
     ops.push({ type: "line", x1, y1: y, x2, y2: y, gray, width });
 
   // ---- Kop: titel links, bedrijfsgegevens rechts
-  let y = H - M - 14;
+  let y = letterhead ? H - 128 : H - M - 14;
   text(M, y, docLabel, 24, true);
-  text(M, y - 20, "Emaillehuisnummerbord.nl", 10, false, 0.35);
+  text(
+    M,
+    y - 20,
+    letterhead ? "Emaillehuisnummerbord.nl, onderdeel van Langcat Emaille" : "Emaillehuisnummerbord.nl",
+    10,
+    false,
+    0.35
+  );
 
   let cy = H - M - 2;
-  const company: [string, boolean][] = [
-    [companyInfo.name, true],
-    [companyInfo.street, false],
-    [`${companyInfo.postalCode} ${companyInfo.city}`, false],
-    ["Nederland", false],
-    [companyInfo.email, false],
-    ["www.emaillehuisnummerbord.nl", false],
-    [`KvK ${companyInfo.kvkNumber}`, false],
-    [`Btw-id ${companyInfo.vatNumber}`, false],
-  ];
-  for (const [s, bold] of company) {
-    right(W - M, cy, s, 8.5, bold, bold ? undefined : 0.25);
-    cy -= 11.5;
+  if (letterhead) {
+    // Briefpapier: adres, KvK, btw en IBAN staan al onderaan.
+    right(W - M, y, "www.emaillehuisnummerbord.nl", 8.5, false, 0.25);
+    right(W - M, y - 11.5, companyInfo.email, 8.5, false, 0.25);
+    cy = y - 23;
+  } else {
+    const company: [string, boolean][] = [
+      [companyInfo.name, true],
+      [companyInfo.street, false],
+      [`${companyInfo.postalCode} ${companyInfo.city}`, false],
+      ["Nederland", false],
+      [companyInfo.email, false],
+      ["www.emaillehuisnummerbord.nl", false],
+      [`KvK ${companyInfo.kvkNumber}`, false],
+      [`Btw-id ${companyInfo.vatNumber}`, false],
+    ];
+    for (const [s, bold] of company) {
+      right(W - M, cy, s, 8.5, bold, bold ? undefined : 0.25);
+      cy -= 11.5;
+    }
   }
 
-  y = Math.min(y - 40, cy - 14);
+  // Op briefpapier iets krappere witruimtes, zodat ook een grote bestelling
+  // (twee tekstregels, kader, alle meerprijzen) boven de voettekst past.
+  y = Math.min(y - (letterhead ? 34 : 40), cy - 14);
   line(y, 0.6, 0.8);
-  y -= 24;
+  y -= letterhead ? 20 : 24;
 
   // ---- Klant links, factuurgegevens rechts
   const topBlock = y;
@@ -278,7 +330,7 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   right(COL_AMOUNT - 6, y, euro(0), 10, true);
 
   // ---- Betaalnotitie
-  y -= 34;
+  y -= letterhead ? 26 : 34;
   const how = data.paymentMethodName ? ` via ${data.paymentMethodName}` : "";
   const when = data.paidAt ? ` op ${nlDate(data.paidAt)}` : "";
   const noteText = credit
@@ -300,6 +352,13 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   )) {
     text(M, y, part, 8.5, false, 0.4);
     y -= 12;
+  }
+
+  if (letterhead) {
+    // De voettekst van het briefpapier begint ca. 90 pt van onder; de
+    // inhoud blijft daarboven (gecontroleerd met een bestelling met twee
+    // tekstregels, kader en meerprijzen).
+    return renderPdf([ops], { width: W, height: H, title: `${docLabel} ${docNumber}` });
   }
 
   // ---- Voettekst: logo + "is onderdeel van"

@@ -18,6 +18,7 @@
     "@supabase/supabase-js": "^2.45.4",
     "@supabase/ssr": "^0.5.1",
     "mysql2": "^3.9.0",
+    "pdf-lib": "^1.17.1",
     "resend": "^4.0.0",
     "@mollie/api-client": "^4.0.0",
     "zod": "^3.23.8",
