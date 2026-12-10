@@ -1,6 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Versie van deze build, vastgelegd in de pagina (10-12-2026) — zie
+  // components/layout/VersionCheck.tsx en lib/build-version.ts (zelfde regel).
+  env: {
+    NEXT_PUBLIC_BUILD_VERSION:
+      process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "lokaal",
+  },
   images: {
     remotePatterns: [
       {

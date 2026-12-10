@@ -14,7 +14,9 @@ import {
   sendOrderEmails,
   type SendOrderEmailsResult,
 } from "@/lib/email/sendOrderEmails";
-import type { OrderRow } from "@/lib/mysql/client";
+import { assignInvoiceNumber, type OrderRow } from "@/lib/mysql/client";
+import { colorLabel } from "@/lib/email/colorLabels";
+import type { InvoiceData } from "@/lib/invoice/invoice-pdf";
 
 /**
  * Gedeelde opbouw + verzending van de twee bevestigingsmails (klant +
@@ -150,6 +152,51 @@ export async function buildAndSendOrderEmailsForOrder(
   const orderLabel = buildOrderLabel(shape, order.number_position, emailLanguage);
   const paidAtFormatted = formatDutchDateTime(paidAt ?? new Date());
 
+  // Factuur (10-12-2026): factuurnummer toekennen (of het bestaande
+  // terugkrijgen) en de gegevens voor de pdf klaarzetten. Lukt dat niet, dan
+  // gaat de bevestiging gewoon zonder factuur de deur uit (en staat de fout
+  // in de Vercel-logs) — een betaalde klant moet altijd zijn bevestiging
+  // krijgen. Geen bedrag bekend ("prijs op aanvraag") = geen factuur.
+  let invoice: InvoiceData | undefined;
+  let invoiceError: string | undefined;
+  let invoiceNumberForAlert: string | undefined;
+  if (order.price_total_cents === null || order.price_total_cents === undefined) {
+    invoiceError = "Geen bedrag bekend bij deze bestelling (prijs op aanvraag).";
+  } else {
+    try {
+      const { invoiceNumber, invoiceDate } = await assignInvoiceNumber(order.id);
+      invoiceNumberForAlert = invoiceNumber;
+      invoice = buildInvoiceData(order, {
+        invoiceNumber,
+        invoiceDate,
+        shape,
+        earsShape,
+        colors: earsShape
+          ? {
+              ondergrond: colorLabel(order.plate_color_id, "nl", plateColor?.name),
+              opdruk: colorLabel(order.ear_color_id, "nl", earColor?.name),
+            }
+          : {
+              ondergrond: colorLabel(order.color_id, "nl", color?.name),
+              opdruk: colorLabel(order.print_color_id, "nl", printColor?.name),
+            },
+        priceLines: storedPriceLines(order, earsShape, {
+          ondergrond: earsShape ? plateColor : color,
+          opdruk: earsShape ? earColor : printColor,
+        }),
+        paymentMethodName: paymentMethodName ?? order.payment_method_name,
+        paidAt,
+        fallbackVatPct: pricingData.globalPricingOptions.vatPct,
+      });
+    } catch (err) {
+      invoiceError = `Factuur kon niet worden voorbereid: ${err instanceof Error ? err.message : String(err)}`;
+      console.error(
+        `Factuur voor bestelling #${order.id} kon niet worden voorbereid — bevestiging gaat zonder factuur:`,
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+
   return sendOrderEmails({
     orderId: order.id,
     shape: { id: shape.id, name: shape.name, extraLines: shape.extraLines },
@@ -211,5 +258,90 @@ export async function buildAndSendOrderEmailsForOrder(
     emailLanguage,
     paymentMethodName: paymentMethodName ?? "onbekend",
     paidAtFormatted,
+    invoice,
+    invoiceError,
+    invoiceNumberForAlert,
   }, options);
+}
+
+// Gegevens voor de factuur-pdf (10-12-2026): dezelfde configuratie en
+// bedragen als in de bevestigingsmail aan de klant.
+function buildInvoiceData(
+  order: OrderRow,
+  extra: {
+    invoiceNumber: string;
+    invoiceDate: Date;
+    shape: { name: string; extraLines: number };
+    earsShape: boolean;
+    colors: { ondergrond?: string; opdruk?: string };
+    priceLines: { label: string; cents: number }[] | undefined;
+    paymentMethodName: string | null;
+    paidAt: Date | string | null;
+    fallbackVatPct: number | null | undefined;
+  }
+): InvoiceData {
+  const details: { label: string; value: string }[] = [];
+  const add = (label: string, value: string | null | undefined) => {
+    if (value) details.push({ label, value });
+  };
+  add("Vorm", extra.shape.name);
+  if (!extra.earsShape) add("Afwerking", order.finish === "vlak" ? "Facet" : "Gewelfd");
+  add("Ondergrond kleur", extra.colors.ondergrond);
+  add("Opdruk kleur", extra.colors.opdruk);
+  add("Maat", order.size_name);
+  add("Huisnummer", order.custom_text);
+  add("Tekstregel 1", order.extra_line_1);
+  add("Tekstregel 2", order.extra_line_2);
+  if (order.extra_line_1 || order.extra_line_2) {
+    add("Volgorde", buildOrderLabel(extra.shape, order.number_position, "nl"));
+  }
+  if (!extra.earsShape) add("Lettertype huisnummer", order.font_name);
+  add("Lettertype tekstregel 1", order.line1_font_name);
+  add("Lettertype tekstregel 2", order.line2_font_name);
+  if (!extra.earsShape) add("Kader", order.has_frame ? "Ja" : "Nee");
+
+  const storedVat =
+    order.price_vat_pct === null || order.price_vat_pct === undefined || order.price_vat_pct === ""
+      ? null
+      : Number(order.price_vat_pct);
+  const vatPct =
+    storedVat !== null && Number.isFinite(storedVat)
+      ? storedVat
+      : typeof extra.fallbackVatPct === "number"
+        ? extra.fallbackVatPct
+        : 21;
+
+  const quantity = Number(order.quantity);
+  const paidAt = extra.paidAt ?? order.paid_at;
+
+  return {
+    invoiceNumber: extra.invoiceNumber,
+    invoiceDate: extra.invoiceDate,
+    orderNumber: `#${order.id}`,
+    orderDate: order.created_at ? new Date(order.created_at) : null,
+    paidAt: paidAt ? new Date(paidAt) : extra.invoiceDate,
+    paymentMethodName: extra.paymentMethodName,
+    customer: {
+      name: order.contact_name,
+      address: order.contact_address,
+      postalCode: order.contact_postal_code,
+      city: order.contact_city,
+      email: order.contact_email,
+    },
+    productTitle: "Geëmailleerd Huisnummerbord",
+    details,
+    priceLinesPerPiece: extra.priceLines,
+    quantity: Number.isInteger(quantity) && quantity >= 1 ? quantity : 1,
+    shipping:
+      order.shipping_cost_cents !== null && order.shipping_cost_cents !== undefined
+        ? {
+            label: order.shipping_carrier_name
+              ? `Verzending (${order.shipping_carrier_name})`
+              : "Verzending",
+            cents: order.shipping_cost_cents,
+          }
+        : null,
+    totalCents: order.price_total_cents ?? 0,
+    vatPct,
+  };
 }

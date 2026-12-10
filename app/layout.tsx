@@ -18,6 +18,7 @@ import { ConsentBanner } from "@/components/consent/ConsentBanner";
 import { ConsentPreferencesModal } from "@/components/consent/ConsentPreferencesModal";
 import { CONSENT_COOKIE_NAME, parseConsentCookie } from "@/lib/consent/consent";
 import { ShopStatusBanner } from "@/components/layout/ShopStatusBanner";
+import { VersionCheck } from "@/components/layout/VersionCheck";
 import { getShopStatus } from "@/lib/shop-status";
 
 const inter = Inter({
@@ -216,6 +217,7 @@ export default async function RootLayout({
           <div className="relative">{children}</div>
           <ConsentBanner />
           <ConsentPreferencesModal />
+          <VersionCheck />
         </ConsentProvider>
       </body>
     </html>

@@ -6,6 +6,9 @@ interface CustomerConfirmationData {
   // 29-8-2026 op verzoek van Christiaan — al kant-en-klaar geformatteerd
   // doorgegeven, zie lib/email/sendOrderEmails.ts.
   orderNumber?: string;
+  // Factuurnummer (10-12-2026): alleen gezet als de factuur-pdf echt als
+  // bijlage meegaat.
+  invoiceNumber?: string;
   contactName: string;
   shapeName: string;
   finish: "vlak" | "gewelfd";
@@ -151,7 +154,11 @@ export function renderCustomerConfirmationEmail(
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eaf1e6;border:1px solid #c9dcc0;border-radius:6px;">
                     <tr>
                       <td style="padding:14px 18px;color:#33512e;font-size:14px;line-height:1.5;">
-                        <strong>Betaling ontvangen</strong> — via ${data.paymentMethodName}, op ${data.paidAt}.
+                        <strong>Betaling ontvangen</strong> — via ${data.paymentMethodName}, op ${data.paidAt}.${
+                          data.invoiceNumber
+                            ? `<br />Je factuur (${escapeHtml(data.invoiceNumber)}) zit als pdf-bijlage bij deze e-mail.`
+                            : ""
+                        }
                       </td>
                     </tr>
                   </table>
@@ -198,6 +205,7 @@ export function renderCustomerConfirmationEmail(
                 <td style="padding:16px 32px 24px;">
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                     ${data.orderNumber ? row("Bestelnummer", data.orderNumber) : ""}
+                    ${data.invoiceNumber ? row("Factuurnummer", escapeHtml(data.invoiceNumber)) : ""}
                     ${row("Vorm", data.shapeName)}
                     ${isEarsOrder ? "" : row("Afwerking", data.finish === "vlak" ? "Facet" : "Gewelfd")}
                     ${

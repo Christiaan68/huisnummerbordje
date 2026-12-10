@@ -1,4 +1,9 @@
 import mysql from "mysql2/promise";
+import {
+  amsterdamYear,
+  formatInvoiceNumber,
+  startCounterForYear,
+} from "@/lib/invoice/invoice-number";
 
 /**
  * Verbinding met de MySQL-database (TiDB Cloud) waarin elke bestelling
@@ -445,6 +450,10 @@ export interface OrderRow {
   // zolang een klant nog niet over een verlopen betaling gemaild is.
   expired_notified_at: string | null;
   expired_notified_by: string | null;
+  // Toegevoegd 10-12-2026 (factuur): zie assignInvoiceNumber hieronder.
+  // Leeg bij bestellingen van daarvoor en bij niet-betaalde bestellingen.
+  invoice_number?: string | null;
+  invoice_date?: string | Date | null;
 }
 
 /**
@@ -611,4 +620,89 @@ export async function correctOrderEmail(
     [newEmail, correctedBy, orderId]
   )) as unknown as [{ affectedRows: number }, unknown];
   return result.affectedRows === 1;
+}
+
+/**
+ * Factuurnummer voor een bestelling (toegevoegd 10-12-2026). Doorlopend en
+ * zonder gaten (zie lib/invoice/invoice-number.ts):
+ * - heeft de bestelling al een nummer, dan komt precies dat nummer terug
+ *   (een opnieuw verstuurde bevestiging krijgt dus dezelfde factuur);
+ * - anders wordt in één databasetransactie de teller van het jaar met 1
+ *   opgehoogd EN het nummer bij de bestelling gezet. Mislukt iets, dan wordt
+ *   alles teruggedraaid — er gaat dan geen nummer verloren;
+ * - twee gelijktijdige aanvragen wachten op elkaar (FOR UPDATE), zodat een
+ *   nummer nooit twee keer wordt uitgedeeld.
+ * Wordt alleen aangeroepen voor betaalde (of handmatig bevestigde)
+ * bestellingen, vlak voordat de bevestiging met factuur wordt verstuurd.
+ */
+let invoiceCountersEnsured = false;
+
+class OrderNotFoundError extends Error {}
+
+export async function assignInvoiceNumber(
+  orderId: number
+): Promise<{ invoiceNumber: string; invoiceDate: Date }> {
+  const db = getPool();
+  if (!invoiceCountersEnsured) {
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS invoice_counters (invoice_year INT PRIMARY KEY, last_number INT NOT NULL)"
+    );
+    invoiceCountersEnsured = true;
+  }
+
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = (await conn.query(
+        "SELECT invoice_number, invoice_date FROM configurations WHERE id = ? FOR UPDATE",
+        [orderId]
+      )) as unknown as [{ invoice_number: string | null; invoice_date: Date | string | null }[], unknown];
+      if (!rows.length) throw new OrderNotFoundError(`Bestelling #${orderId} bestaat niet.`);
+      if (rows[0].invoice_number) {
+        await conn.commit();
+        return {
+          invoiceNumber: rows[0].invoice_number,
+          invoiceDate: rows[0].invoice_date ? new Date(rows[0].invoice_date) : new Date(),
+        };
+      }
+
+      const now = new Date();
+      const year = amsterdamYear(now);
+      await conn.query(
+        "INSERT IGNORE INTO invoice_counters (invoice_year, last_number) VALUES (?, ?)",
+        [year, startCounterForYear(year)]
+      );
+      const [counter] = (await conn.query(
+        "SELECT last_number FROM invoice_counters WHERE invoice_year = ? FOR UPDATE",
+        [year]
+      )) as unknown as [{ last_number: number }[], unknown];
+      const next = Number(counter[0].last_number) + 1;
+      await conn.query("UPDATE invoice_counters SET last_number = ? WHERE invoice_year = ?", [next, year]);
+      const invoiceNumber = formatInvoiceNumber(year, next);
+      await conn.query(
+        "UPDATE configurations SET invoice_number = ?, invoice_date = ? WHERE id = ? AND invoice_number IS NULL",
+        [invoiceNumber, now, orderId]
+      );
+      await conn.commit();
+      return { invoiceNumber, invoiceDate: now };
+    } catch (err) {
+      try {
+        await conn.rollback();
+      } catch {
+        /* niets: de verbinding wordt hieronder vrijgegeven */
+      }
+      if (err instanceof OrderNotFoundError) throw err;
+      lastError = err;
+      console.error(
+        `Factuurnummer voor bestelling #${orderId}: poging ${attempt} mislukt:`,
+        err instanceof Error ? err.message : err
+      );
+    } finally {
+      conn.release();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+  }
+  throw lastError instanceof Error ? lastError : new Error("Factuurnummer kon niet worden toegekend.");
 }

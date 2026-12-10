@@ -340,3 +340,24 @@ ALTER TABLE configurations ADD COLUMN IF NOT EXISTS price_vat_pct DECIMAL(5,2) N
 ALTER TABLE configurations ADD COLUMN IF NOT EXISTS email_original VARCHAR(255) NULL;
 ALTER TABLE configurations ADD COLUMN IF NOT EXISTS email_corrected_at TIMESTAMP NULL;
 ALTER TABLE configurations ADD COLUMN IF NOT EXISTS email_corrected_by VARCHAR(100) NULL;
+
+-- MIGRATIE 10-12-2026: factuur bij de bevestiging (op verzoek van
+-- Christiaan). Elke betaalde bestelling krijgt een factuurnummer in de vorm
+-- 2026-W1012, doorlopend en zonder gaten: het nummer wordt pas uitgedeeld
+-- als de bevestiging met factuur wordt verstuurd (zie assignInvoiceNumber in
+-- lib/mysql/client.ts). invoice_counters houdt per jaar het laatst gebruikte
+-- nummer bij; elk jaar begint na 1011, dus het eerste nummer is 2026-W1012,
+-- volgend jaar 2027-W1012 (de webshop maakt die regel zelf aan).
+-- De beheertool toont het factuurnummer in de orderlijst en het
+-- btw-overzicht en leest daarvoor deze kolom: zonder deze migratie werken
+-- die schermen niet meer.
+-- Veilig herhaalbaar. Eerst uitvoeren op de testdatabase
+-- (huisnummerbordjes_test), en pas bij het live zetten op de echte database.
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS invoice_number VARCHAR(20) NULL;
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMP NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_number ON configurations (invoice_number);
+CREATE TABLE IF NOT EXISTS invoice_counters (
+  invoice_year INT PRIMARY KEY,
+  last_number INT NOT NULL
+);
+INSERT IGNORE INTO invoice_counters (invoice_year, last_number) VALUES (2026, 1011);

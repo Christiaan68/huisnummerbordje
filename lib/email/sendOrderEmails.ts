@@ -10,6 +10,12 @@ import { renderCustomerConfirmationEmail } from "@/lib/email/templates/customer-
 import { getExpectedDeliveryText } from "@/lib/shop-texts";
 import { renderPlatePreviewPng } from "@/lib/email/plate-preview-image";
 import { computeAutoFit } from "@/lib/configuration/text-fit";
+import {
+  generateInvoicePdf,
+  invoiceFilename,
+  type InvoiceData,
+} from "@/lib/invoice/invoice-pdf";
+import { sendInvoiceMissingAlert } from "@/lib/email/sendInvoiceMissingAlert";
 import type { EarsStyle } from "@/lib/configuration/plate-visual";
 
 /**
@@ -153,6 +159,13 @@ export interface SendOrderEmailsInput {
   // sjablonen.
   paymentMethodName: string;
   paidAtFormatted: string;
+  // Factuur (10-12-2026): alleen als bijlage bij de mail aan de KLANT.
+  // Ontbreekt dit, dan gaat de bevestiging zonder factuur.
+  invoice?: InvoiceData;
+  // Waarom er geen factuur is (als dat zo is) en het eventueel al
+  // toegekende nummer — voor de melding aan de webshop (10-12-2026).
+  invoiceError?: string;
+  invoiceNumberForAlert?: string;
 }
 
 export interface SendOrderEmailsResult {
@@ -336,10 +349,33 @@ export async function sendOrderEmails(
     );
   }
 
+  // Factuur-pdf maken (10-12-2026). Mislukt dat, dan gaat de bevestiging
+  // gewoon zonder factuur (fout staat in de Vercel-logs).
+  let invoicePdf: Buffer | null = null;
+  let invoiceProblem: string | null = input.invoice ? null : input.invoiceError ?? "Geen factuurgegevens.";
+  if (input.invoice) {
+    try {
+      invoicePdf = generateInvoicePdf(input.invoice);
+    } catch (err) {
+      invoiceProblem = `Factuur-pdf kon niet worden gemaakt: ${err instanceof Error ? err.message : String(err)}`;
+      console.error(
+        `Factuur-pdf voor bestelling #${input.orderId} kon niet worden gemaakt:`,
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+  const customerAttachments = [
+    ...(attachments ?? []),
+    ...(invoicePdf && input.invoice
+      ? [{ content: invoicePdf, filename: invoiceFilename(input.invoice.invoiceNumber) }]
+      : []),
+  ];
+
   let customerEmailSent = false;
   try {
     const customerHtml = renderCustomerConfirmationEmail({
       orderNumber: `#${input.orderId}`,
+      invoiceNumber: invoicePdf && input.invoice ? input.invoice.invoiceNumber : undefined,
       contactName: input.contact.name,
       shapeName: input.shape.name,
       finish: input.finish,
@@ -373,7 +409,7 @@ export async function sendOrderEmails(
       replyTo: getCustomerReplyTo(),
       subject: "Bevestiging van je bestelling — Emaillehuisnummerbord.nl",
       html: customerHtml,
-      attachments,
+      attachments: customerAttachments.length ? customerAttachments : undefined,
     });
 
     if (customerError) {
@@ -386,6 +422,21 @@ export async function sendOrderEmails(
       "Onverwachte fout bij het versturen van de klantbevestiging (betaalde bestelling):",
       err instanceof Error ? err.message : err
     );
+  }
+
+  // Melding aan de webshop als er geen factuur bij de klantmail zat
+  // (10-12-2026), of als de klantmail met factuur niet verstuurd kon worden.
+  if (invoiceProblem || !customerEmailSent) {
+    await sendInvoiceMissingAlert({
+      to: input.adminEmail,
+      orderId: input.orderId,
+      contactName: input.contact.name,
+      contactEmail: input.contact.email,
+      totalCents: input.priceTotalCents,
+      invoiceNumber: input.invoice?.invoiceNumber ?? input.invoiceNumberForAlert ?? null,
+      reason: invoiceProblem ?? "De mail aan de klant (met factuur) kon niet worden verstuurd.",
+      customerEmailSent,
+    });
   }
 
   return { internalEmailSent, customerEmailSent };
