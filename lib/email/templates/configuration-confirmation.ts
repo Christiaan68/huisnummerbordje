@@ -3,6 +3,8 @@ interface ConfigurationEmailData {
   // 29-8-2026 op verzoek van Christiaan — al kant-en-klaar geformatteerd
   // doorgegeven, zie lib/email/sendOrderEmails.ts.
   orderNumber?: string;
+  // Factuurnummer (10-12-2026), als het al is toegekend.
+  invoiceNumber?: string;
   shapeName: string;
   // Id van de vorm (bv. "nummer", "ovaal" — zie config/product-options.ts),
   // toegevoegd 9-9-2026 zodat de vaste vormnaam (zie shapeNames hieronder
@@ -108,6 +110,7 @@ const TRANSLATIONS = {
     labelQuantity: "Aantal",
     configHeading: "Configuratie",
     labelOrderNumber: "Bestelnummer",
+    labelInvoiceNumber: "Factuurnummer",
     labelShape: "Vorm",
     labelFinish: "Afwerking",
     finishFlat: "Facet",
@@ -177,6 +180,7 @@ const TRANSLATIONS = {
     labelQuantity: "Anzahl",
     configHeading: "Konfiguration",
     labelOrderNumber: "Bestellnummer",
+    labelInvoiceNumber: "Rechnungsnummer",
     labelShape: "Form",
     labelFinish: "Ausführung",
     finishFlat: "Facette",
@@ -358,6 +362,7 @@ export function renderConfigurationEmail(data: ConfigurationEmailData): string {
                 <td style="padding:12px 32px 24px;">
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                     ${data.orderNumber ? row(t.labelOrderNumber, data.orderNumber) : ""}
+                    ${data.invoiceNumber ? row(t.labelInvoiceNumber, data.invoiceNumber) : ""}
                     ${row(
                       t.labelShape,
                       translateShapeName(data.shapeId, data.language, data.shapeName)

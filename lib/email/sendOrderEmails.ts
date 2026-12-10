@@ -276,6 +276,7 @@ export async function sendOrderEmails(
   if (!options.customerOnly) try {
     const html = renderConfigurationEmail({
       orderNumber: `#${input.orderId}`,
+      invoiceNumber: input.invoice?.invoiceNumber ?? input.invoiceNumberForAlert,
       shapeName: input.shape.name,
       shapeId: input.shape.id,
       finish: input.finish,
