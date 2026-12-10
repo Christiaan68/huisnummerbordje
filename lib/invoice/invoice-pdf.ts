@@ -38,6 +38,11 @@ export interface InvoiceData {
   shipping: { label: string; cents: number } | null;
   totalCents: number;
   vatPct: number;
+  // Creditnota (toegevoegd 10-12-2026): is dit veld gevuld, dan wordt
+  // dezelfde opmaak gebruikt als CREDITNOTA voor de volledige factuur
+  // `invoiceNumber`: titel "Creditnota", alle bedragen negatief en
+  // "Terugbetaald" in plaats van "Betaald". Zie generateCreditNotePdf.
+  creditNote?: { number: string; date: Date };
 }
 
 const W = 595.28; // A4 staand
@@ -81,7 +86,24 @@ export function invoiceFilename(invoiceNumber: string): string {
   return `factuur-${invoiceNumber}.pdf`;
 }
 
+export function creditNoteFilename(creditNoteNumber: string): string {
+  return `creditnota-${creditNoteNumber}.pdf`;
+}
+
+/** Creditnota als pdf: de volledige factuur, met negatieve bedragen. */
+export function generateCreditNotePdf(
+  data: InvoiceData & { creditNote: { number: string; date: Date } }
+): Buffer {
+  return generateInvoicePdf(data);
+}
+
 export function generateInvoicePdf(data: InvoiceData): Buffer {
+  const credit = data.creditNote ?? null;
+  // Bij een creditnota staan alle bedragen negatief (op verzoek: de factuur
+  // wordt volledig gecrediteerd).
+  const sign = credit ? -1 : 1;
+  const docLabel = credit ? "Creditnota" : "Factuur";
+  const docNumber = credit ? credit.number : data.invoiceNumber;
   const ops: PdfOp[] = [];
   const text = (x: number, y: number, s: string, size = 9.5, bold = false, gray?: number) =>
     ops.push({ type: "text", x, y, text: s, size, bold, gray });
@@ -92,7 +114,7 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
 
   // ---- Kop: titel links, bedrijfsgegevens rechts
   let y = H - M - 14;
-  text(M, y, "Factuur", 24, true);
+  text(M, y, docLabel, 24, true);
   text(M, y - 20, "Emaillehuisnummerbord.nl", 10, false, 0.35);
 
   let cy = H - M - 2;
@@ -117,7 +139,7 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
 
   // ---- Klant links, factuurgegevens rechts
   const topBlock = y;
-  text(M, y, "Factuur aan", 8.5, true, 0.35);
+  text(M, y, `${docLabel} aan`, 8.5, true, 0.35);
   y -= 15;
   for (const s of [
     data.customer.name,
@@ -132,11 +154,19 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
 
   let my = topBlock;
   const metaLabelX = W - M - 230;
-  const meta: [string, string][] = [
-    ["Factuurnummer", data.invoiceNumber],
-    ["Factuurdatum", nlDate(data.invoiceDate)],
-    ["Bestelnummer (uw referentie)", data.orderNumber],
-  ];
+  const meta: [string, string][] = credit
+    ? [
+        ["Creditnotanummer", credit.number],
+        ["Creditnotadatum", nlDate(credit.date)],
+        ["Betreft factuur", data.invoiceNumber],
+        ["Factuurdatum", nlDate(data.invoiceDate)],
+        ["Bestelnummer (uw referentie)", data.orderNumber],
+      ]
+    : [
+        ["Factuurnummer", data.invoiceNumber],
+        ["Factuurdatum", nlDate(data.invoiceDate)],
+        ["Bestelnummer (uw referentie)", data.orderNumber],
+      ];
   if (data.orderDate) meta.push(["Besteldatum", nlDate(data.orderDate)]);
   for (const [label, value] of meta) {
     text(metaLabelX, my, label, 9.5, false, 0.35);
@@ -147,8 +177,12 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   // "Betaald"-blok
   my -= 6;
   ops.push({ type: "rect", x: metaLabelX, y: my - 7, w: W - M - metaLabelX, h: 22, gray: 0.15 });
-  text(metaLabelX + 10, my, "BETAALD", 11, true, 1);
-  const paidText = data.paidAt ? `op ${nlDate(data.paidAt)}` : "";
+  text(metaLabelX + 10, my, credit ? "TERUGBETAALD" : "BETAALD", 11, true, 1);
+  const paidText = credit
+    ? `op ${nlDate(credit.date)}`
+    : data.paidAt
+      ? `op ${nlDate(data.paidAt)}`
+      : "";
   right(W - M - 10, my, paidText, 9.5, false, 1);
   my -= 22;
 
@@ -171,8 +205,8 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   const unit = Math.round(productAmount / qty);
 
   right(COL_QTY, y, String(qty), 10);
-  right(COL_UNIT, y, euro(unit), 10);
-  right(COL_AMOUNT - 6, y, euro(productAmount), 10);
+  right(COL_UNIT, y, euro(sign * unit), 10);
+  right(COL_AMOUNT - 6, y, euro(sign * productAmount), 10);
   for (const part of wrapText(data.productTitle, COL_QTY - M - 60, 10.5, true)) {
     text(M + 6, y, part, 10.5, true);
     y -= 13;
@@ -196,7 +230,7 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
     y -= 11;
     for (const l of data.priceLinesPerPiece) {
       text(M + 14, y, fitText(l.label, COL_QTY - M - 30, 8.5), 8.5, false, 0.3);
-      right(COL_UNIT, y, euro(l.cents), 8.5, false, 0.3);
+      right(COL_UNIT, y, euro(sign * l.cents), 8.5, false, 0.3);
       y -= 11;
     }
   }
@@ -208,8 +242,8 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   if (data.shipping) {
     text(M + 6, y, fitText(data.shipping.label, COL_QTY - M - 60, 10), 10);
     right(COL_QTY, y, "1", 10);
-    right(COL_UNIT, y, euro(data.shipping.cents), 10);
-    right(COL_AMOUNT - 6, y, euro(data.shipping.cents), 10);
+    right(COL_UNIT, y, euro(sign * data.shipping.cents), 10);
+    right(COL_AMOUNT - 6, y, euro(sign * data.shipping.cents), 10);
     y -= 12;
     line(y + 4, 0.85);
     y -= 12;
@@ -220,37 +254,47 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   const TOT_LABEL_X = M + 250;
   y -= 6;
   text(TOT_LABEL_X, y, "Totaal excl. btw", 10);
-  right(COL_AMOUNT - 6, y, euro(net), 10);
+  right(COL_AMOUNT - 6, y, euro(sign * net), 10);
   y -= 15;
   text(TOT_LABEL_X, y, `Btw ${pctLabel(data.vatPct)}`, 10);
-  right(COL_AMOUNT - 6, y, euro(vat), 10);
+  right(COL_AMOUNT - 6, y, euro(sign * vat), 10);
   y -= 8;
   line(y, 0.4, 0.8, TOT_LABEL_X, W - M);
   y -= 15;
   text(TOT_LABEL_X, y, "Totaal incl. btw", 11.5, true);
-  right(COL_AMOUNT - 6, y, euro(data.totalCents), 11.5, true);
+  right(COL_AMOUNT - 6, y, euro(sign * data.totalCents), 11.5, true);
   y -= 17;
-  text(TOT_LABEL_X, y, "Betaald", 10, false, 0.3);
-  right(COL_AMOUNT - 6, y, `- ${euro(data.totalCents)}`, 10, false, 0.3);
-  y -= 15;
-  text(TOT_LABEL_X, y, "Nog te betalen", 10, true);
+  if (credit) {
+    text(TOT_LABEL_X, y, "Terugbetaald", 10, false, 0.3);
+    right(COL_AMOUNT - 6, y, euro(data.totalCents), 10, false, 0.3);
+    y -= 15;
+    text(TOT_LABEL_X, y, "Saldo", 10, true);
+  } else {
+    text(TOT_LABEL_X, y, "Betaald", 10, false, 0.3);
+    right(COL_AMOUNT - 6, y, `- ${euro(data.totalCents)}`, 10, false, 0.3);
+    y -= 15;
+    text(TOT_LABEL_X, y, "Nog te betalen", 10, true);
+  }
   right(COL_AMOUNT - 6, y, euro(0), 10, true);
 
   // ---- Betaalnotitie
   y -= 34;
   const how = data.paymentMethodName ? ` via ${data.paymentMethodName}` : "";
   const when = data.paidAt ? ` op ${nlDate(data.paidAt)}` : "";
-  for (const part of wrapText(
-    `Deze factuur is al betaald${how}${when}. Je hoeft niets meer over te maken.`,
-    W - 2 * M,
-    9.5
-  )) {
+  const noteText = credit
+    ? `Met deze creditnota wordt factuur ${data.invoiceNumber} volledig gecrediteerd. ` +
+      `Het bedrag van ${euro(data.totalCents)} is aan je terugbetaald${how}. ` +
+      `Het kan een paar werkdagen duren voordat het op je rekening staat.`
+    : `Deze factuur is al betaald${how}${when}. Je hoeft niets meer over te maken.`;
+  for (const part of wrapText(noteText, W - 2 * M, 9.5)) {
     text(M, y, part, 9.5);
     y -= 13;
   }
   y -= 4;
   for (const part of wrapText(
-    `Vragen over deze factuur? Mail naar ${companyInfo.email} en vermeld het factuurnummer ${data.invoiceNumber}.`,
+    credit
+      ? `Vragen over deze creditnota? Mail naar ${companyInfo.email} en vermeld het creditnotanummer ${credit.number}.`
+      : `Vragen over deze factuur? Mail naar ${companyInfo.email} en vermeld het factuurnummer ${data.invoiceNumber}.`,
     W - 2 * M,
     8.5
   )) {
@@ -265,12 +309,12 @@ export function generateInvoicePdf(data: InvoiceData): Buffer {
   line(footY + logoH + 12, 0.8);
   ops.push({ type: "image", x: M, y: footY, w: logoW, h: logoH });
   text(M + logoW + 12, footY + logoH / 2 - 3.5, "Emaillehuisnummerbord.nl is onderdeel van Langcat Emaille", 10);
-  right(W - M, footY + logoH / 2 - 3.5, `Factuur ${data.invoiceNumber}`, 8, false, 0.45);
+  right(W - M, footY + logoH / 2 - 3.5, `${docLabel} ${docNumber}`, 8, false, 0.45);
 
   return renderPdf([ops], {
     width: W,
     height: H,
-    title: `Factuur ${data.invoiceNumber}`,
+    title: `${docLabel} ${docNumber}`,
     image: {
       jpeg: Buffer.from(LANGCAT_LOGO_JPEG_BASE64, "base64"),
       widthPx: LANGCAT_LOGO_WIDTH,

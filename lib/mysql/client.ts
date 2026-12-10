@@ -1,6 +1,7 @@
 import mysql from "mysql2/promise";
 import {
   amsterdamYear,
+  formatCreditNoteNumber,
   formatInvoiceNumber,
   startCounterForYear,
 } from "@/lib/invoice/invoice-number";
@@ -454,6 +455,12 @@ export interface OrderRow {
   // Leeg bij bestellingen van daarvoor en bij niet-betaalde bestellingen.
   invoice_number?: string | null;
   invoice_date?: string | Date | null;
+  // Toegevoegd 10-12-2026 (creditnota): zie assignCreditNoteNumber hieronder.
+  // Leeg zolang er voor deze bestelling geen creditnota is gemaakt.
+  credit_note_number?: string | null;
+  credit_note_date?: string | Date | null;
+  credit_note_by?: string | null;
+  credit_note_sent_at?: string | Date | null;
 }
 
 /**
@@ -705,4 +712,104 @@ export async function assignInvoiceNumber(
     await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
   }
   throw lastError instanceof Error ? lastError : new Error("Factuurnummer kon niet worden toegekend.");
+}
+
+/**
+ * Creditnotanummer voor een bestelling (toegevoegd 10-12-2026, besluit
+ * Christiaan): een creditnota wordt HANDMATIG gemaakt vanuit de beheertool
+ * (zie app/api/admin/create-credit-note/route.ts) en crediteert altijd de
+ * VOLLEDIGE factuur. Eigen doorlopende reeks (2026-C1012, ...), zelfde
+ * aanpak als assignInvoiceNumber hierboven:
+ * - heeft de bestelling al een creditnota, dan komt die terug (created:
+ *   false) en wordt er geen nieuw nummer uitgedeeld;
+ * - anders worden in één transactie de teller opgehoogd en het nummer, de
+ *   datum en de naam van de beheerder bij de bestelling gezet;
+ * - een bestelling zonder factuurnummer krijgt nooit een creditnota.
+ */
+let creditNoteCountersEnsured = false;
+
+export class CreditNoteNotAllowedError extends Error {}
+
+export async function assignCreditNoteNumber(
+  orderId: number,
+  createdBy: string
+): Promise<{ creditNoteNumber: string; creditNoteDate: Date; created: boolean }> {
+  const db = getPool();
+  if (!creditNoteCountersEnsured) {
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS credit_note_counters (credit_year INT PRIMARY KEY, last_number INT NOT NULL)"
+    );
+    creditNoteCountersEnsured = true;
+  }
+
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = (await conn.query(
+        "SELECT invoice_number, credit_note_number, credit_note_date FROM configurations WHERE id = ? FOR UPDATE",
+        [orderId]
+      )) as unknown as [
+        { invoice_number: string | null; credit_note_number: string | null; credit_note_date: Date | string | null }[],
+        unknown,
+      ];
+      if (!rows.length) throw new OrderNotFoundError(`Bestelling #${orderId} bestaat niet.`);
+      if (!rows[0].invoice_number) {
+        throw new CreditNoteNotAllowedError(
+          `Bestelling #${orderId} heeft geen factuur, dus er kan geen creditnota voor worden gemaakt.`
+        );
+      }
+      if (rows[0].credit_note_number) {
+        await conn.commit();
+        return {
+          creditNoteNumber: rows[0].credit_note_number,
+          creditNoteDate: rows[0].credit_note_date ? new Date(rows[0].credit_note_date) : new Date(),
+          created: false,
+        };
+      }
+
+      const now = new Date();
+      const year = amsterdamYear(now);
+      await conn.query(
+        "INSERT IGNORE INTO credit_note_counters (credit_year, last_number) VALUES (?, ?)",
+        [year, startCounterForYear(year)]
+      );
+      const [counter] = (await conn.query(
+        "SELECT last_number FROM credit_note_counters WHERE credit_year = ? FOR UPDATE",
+        [year]
+      )) as unknown as [{ last_number: number }[], unknown];
+      const next = Number(counter[0].last_number) + 1;
+      await conn.query("UPDATE credit_note_counters SET last_number = ? WHERE credit_year = ?", [next, year]);
+      const creditNoteNumber = formatCreditNoteNumber(year, next);
+      await conn.query(
+        "UPDATE configurations SET credit_note_number = ?, credit_note_date = ?, credit_note_by = ? WHERE id = ? AND credit_note_number IS NULL",
+        [creditNoteNumber, now, createdBy, orderId]
+      );
+      await conn.commit();
+      return { creditNoteNumber, creditNoteDate: now, created: true };
+    } catch (err) {
+      try {
+        await conn.rollback();
+      } catch {
+        /* niets: de verbinding wordt hieronder vrijgegeven */
+      }
+      if (err instanceof OrderNotFoundError || err instanceof CreditNoteNotAllowedError) throw err;
+      lastError = err;
+      console.error(
+        `Creditnotanummer voor bestelling #${orderId}: poging ${attempt} mislukt:`,
+        err instanceof Error ? err.message : err
+      );
+    } finally {
+      conn.release();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+  }
+  throw lastError instanceof Error ? lastError : new Error("Creditnotanummer kon niet worden toegekend.");
+}
+
+/** Legt vast dat de creditnota naar de klant is gemaild (10-12-2026). */
+export async function markCreditNoteSent(orderId: number): Promise<void> {
+  const db = getPool();
+  await db.execute("UPDATE configurations SET credit_note_sent_at = NOW() WHERE id = ?", [orderId]);
 }

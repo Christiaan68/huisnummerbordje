@@ -90,12 +90,11 @@ function storedPriceLines(
   return lines;
 }
 
-export async function buildAndSendOrderEmailsForOrder(
-  order: OrderRow,
-  paymentMethodName: string | null,
-  paidAt: Date | string | null,
-  options: { customerOnly?: boolean } = {}
-): Promise<SendOrderEmailsResult> {
+// Vorm, maat en kleuren van een bestelling opzoeken (gedeeld door de
+// bevestigingsmails en, sinds 10-12-2026, de creditnota — zie
+// buildInvoiceDataForOrder hieronder). Gooit een OrderEmailBuildError als iets
+// niet meer terug te vinden is.
+async function resolveOrderProduct(order: OrderRow) {
   const shape = productShapes.find((s) => s.id === order.shape_id);
   const pricingData = await getLivePricingData();
   const size = pricingData.productSizes.find((s) => s.id === order.size_id);
@@ -137,6 +136,18 @@ export async function buildAndSendOrderEmailsForOrder(
     }
   }
 
+  return { shape, size, pricingData, earsShape, color, printColor, earColor, plateColor };
+}
+
+export async function buildAndSendOrderEmailsForOrder(
+  order: OrderRow,
+  paymentMethodName: string | null,
+  paidAt: Date | string | null,
+  options: { customerOnly?: boolean } = {}
+): Promise<SendOrderEmailsResult> {
+  const { shape, size, pricingData, earsShape, color, printColor, earColor, plateColor } =
+    await resolveOrderProduct(order);
+
   const fallbackAdminEmail = process.env.ADMIN_EMAIL;
   if (!fallbackAdminEmail) {
     throw new OrderEmailBuildError(
@@ -166,28 +177,16 @@ export async function buildAndSendOrderEmailsForOrder(
     try {
       const { invoiceNumber, invoiceDate } = await assignInvoiceNumber(order.id);
       invoiceNumberForAlert = invoiceNumber;
-      invoice = buildInvoiceData(order, {
-        invoiceNumber,
-        invoiceDate,
-        shape,
-        earsShape,
-        colors: earsShape
-          ? {
-              ondergrond: colorLabel(order.plate_color_id, "nl", plateColor?.name),
-              opdruk: colorLabel(order.ear_color_id, "nl", earColor?.name),
-            }
-          : {
-              ondergrond: colorLabel(order.color_id, "nl", color?.name),
-              opdruk: colorLabel(order.print_color_id, "nl", printColor?.name),
-            },
-        priceLines: storedPriceLines(order, earsShape, {
-          ondergrond: earsShape ? plateColor : color,
-          opdruk: earsShape ? earColor : printColor,
-        }),
-        paymentMethodName: paymentMethodName ?? order.payment_method_name,
-        paidAt,
-        fallbackVatPct: pricingData.globalPricingOptions.vatPct,
-      });
+      invoice = invoiceDataFromProduct(
+        order,
+        { shape, pricingData, earsShape, color, printColor, earColor, plateColor },
+        {
+          invoiceNumber,
+          invoiceDate,
+          paymentMethodName: paymentMethodName ?? order.payment_method_name,
+          paidAt,
+        }
+      );
     } catch (err) {
       invoiceError = `Factuur kon niet worden voorbereid: ${err instanceof Error ? err.message : String(err)}`;
       console.error(
@@ -262,6 +261,66 @@ export async function buildAndSendOrderEmailsForOrder(
     invoiceError,
     invoiceNumberForAlert,
   }, options);
+}
+
+type ResolvedProduct = Awaited<ReturnType<typeof resolveOrderProduct>>;
+
+function invoiceDataFromProduct(
+  order: OrderRow,
+  p: Omit<ResolvedProduct, "size">,
+  extra: {
+    invoiceNumber: string;
+    invoiceDate: Date;
+    paymentMethodName: string | null;
+    paidAt: Date | string | null;
+  }
+): InvoiceData {
+  return buildInvoiceData(order, {
+    invoiceNumber: extra.invoiceNumber,
+    invoiceDate: extra.invoiceDate,
+    shape: p.shape,
+    earsShape: p.earsShape,
+    colors: p.earsShape
+      ? {
+          ondergrond: colorLabel(order.plate_color_id, "nl", p.plateColor?.name),
+          opdruk: colorLabel(order.ear_color_id, "nl", p.earColor?.name),
+        }
+      : {
+          ondergrond: colorLabel(order.color_id, "nl", p.color?.name),
+          opdruk: colorLabel(order.print_color_id, "nl", p.printColor?.name),
+        },
+    priceLines: storedPriceLines(order, p.earsShape, {
+      ondergrond: p.earsShape ? p.plateColor : p.color,
+      opdruk: p.earsShape ? p.earColor : p.printColor,
+    }),
+    paymentMethodName: extra.paymentMethodName,
+    paidAt: extra.paidAt,
+    fallbackVatPct: p.pricingData.globalPricingOptions.vatPct,
+  });
+}
+
+/**
+ * Factuurgegevens van een bestelling die al een factuurnummer heeft
+ * (toegevoegd 10-12-2026, voor de creditnota — zie
+ * app/api/admin/create-credit-note/route.ts). Precies dezelfde configuratie
+ * en bedragen als op de oorspronkelijke factuur: alles komt uit de
+ * opgeslagen bestelling. Gooit een OrderEmailBuildError als vorm/kleur niet
+ * meer terug te vinden is.
+ */
+export async function buildInvoiceDataForOrder(order: OrderRow): Promise<InvoiceData> {
+  if (!order.invoice_number) {
+    throw new Error(`Bestelling #${order.id} heeft geen factuurnummer.`);
+  }
+  if (order.price_total_cents === null || order.price_total_cents === undefined) {
+    throw new Error(`Bestelling #${order.id} heeft geen bekend bedrag.`);
+  }
+  const product = await resolveOrderProduct(order);
+  return invoiceDataFromProduct(order, product, {
+    invoiceNumber: order.invoice_number,
+    invoiceDate: order.invoice_date ? new Date(order.invoice_date) : new Date(),
+    paymentMethodName: order.payment_method_name,
+    paidAt: order.paid_at,
+  });
 }
 
 // Gegevens voor de factuur-pdf (10-12-2026): dezelfde configuratie en

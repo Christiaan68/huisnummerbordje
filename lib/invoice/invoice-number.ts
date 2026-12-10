@@ -23,3 +23,13 @@ export function amsterdamYear(date: Date): number {
     new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", year: "numeric" }).format(date)
   );
 }
+
+// Creditnotanummers (toegevoegd 10-12-2026, besluit Christiaan): een eigen
+// doorlopende reeks naast de facturen, in de vorm "JJJJ-Cnnnn" (C =
+// creditnota). Ook deze reeks begint elk jaar na 1011, dus 2026-C1012,
+// 2027-C1012, enz. Zie assignCreditNoteNumber in lib/mysql/client.ts.
+export const CREDIT_NOTE_LETTER = "C";
+
+export function formatCreditNoteNumber(year: number, sequence: number): string {
+  return `${year}-${CREDIT_NOTE_LETTER}${String(sequence).padStart(4, "0")}`;
+}

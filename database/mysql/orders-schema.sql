@@ -361,3 +361,24 @@ CREATE TABLE IF NOT EXISTS invoice_counters (
   last_number INT NOT NULL
 );
 INSERT IGNORE INTO invoice_counters (invoice_year, last_number) VALUES (2026, 1011);
+
+-- MIGRATIE 10-12-2026 (2): creditnota (op verzoek van Christiaan). Een
+-- creditnota wordt handmatig gemaakt vanuit de beheertool (knop bij de order)
+-- en crediteert altijd de volledige factuur. Eigen doorlopende nummering in
+-- de vorm 2026-C1012 (elk jaar weer vanaf C1012), zie assignCreditNoteNumber
+-- in lib/mysql/client.ts en app/api/admin/create-credit-note/route.ts.
+-- credit_note_date bepaalt in welke periode van het btw-overzicht de
+-- (negatieve) regel valt. De beheertool leest deze kolommen in de orderlijst
+-- en het btw-overzicht: zonder deze migratie werken die schermen niet meer.
+-- Veilig herhaalbaar. Eerst op de testdatabase, pas bij het live zetten op de
+-- echte database.
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS credit_note_number VARCHAR(20) NULL;
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS credit_note_date TIMESTAMP NULL;
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS credit_note_by VARCHAR(100) NULL;
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS credit_note_sent_at TIMESTAMP NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_credit_note_number ON configurations (credit_note_number);
+CREATE TABLE IF NOT EXISTS credit_note_counters (
+  credit_year INT PRIMARY KEY,
+  last_number INT NOT NULL
+);
+INSERT IGNORE INTO credit_note_counters (credit_year, last_number) VALUES (2026, 1011);
